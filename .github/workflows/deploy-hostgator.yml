@@ -65,3 +65,26 @@ jobs:
           protocol: ${{ vars.FTP_PROTOCOL || 'ftps' }}
           local-dir: ./out/
           server-dir: ${{ vars.FTP_SERVER_DIR || './public_html/' }}
+
+      # Documentação da API (docs.lottopag.com): app estático em docs-site/,
+      # enviado para a pasta raiz do subdomínio criada no cPanel.
+      - name: Build da documentação (docs.lottopag.com)
+        if: steps.check.outputs.ready == 'true'
+        run: npm run docs:build
+        env:
+          NEXT_PUBLIC_DOCS_URL: ${{ vars.DOCS_SITE_URL || 'https://docs.lottopag.com' }}
+
+      - name: Incluir .htaccess da documentação
+        if: steps.check.outputs.ready == 'true'
+        run: cp deploy/htaccess-docs docs-site/out/.htaccess
+
+      - name: Enviar documentação por FTPS
+        if: steps.check.outputs.ready == 'true'
+        uses: SamKirkland/FTP-Deploy-Action@v4.3.5
+        with:
+          server: ${{ secrets.FTP_SERVER }}
+          username: ${{ secrets.FTP_USERNAME }}
+          password: ${{ secrets.FTP_PASSWORD }}
+          protocol: ${{ vars.FTP_PROTOCOL || 'ftps' }}
+          local-dir: ./docs-site/out/
+          server-dir: ${{ vars.FTP_DOCS_SERVER_DIR || './public_html/docs/' }}

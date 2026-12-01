@@ -54,6 +54,39 @@ Configuração única no GitHub (Settings → Secrets and variables → Actions)
 
 Sem os segredos, o workflow termina sem publicar nada.
 
+## Documentação da API (docs.lottopag.com)
+
+Portal de documentação da API externa em `docs-site/`: um segundo app Next.js estático que usa as
+dependências da raiz (não tem `package.json` próprio). Conteúdo derivado do guia "LPAG External
+Banking API" (v1.0, 01/12/2026).
+
+```bash
+npm run docs:dev        # http://localhost:3001
+npm run docs:typecheck
+npm run docs:build      # gera docs-site/out/
+```
+
+| Rota | Conteúdo |
+|---|---|
+| `/` | URL base, caminho da integração, primeira chamada, mapa da API |
+| `/autenticacao` | Credenciais, OAuth `client_credentials`, escopos, allowlist |
+| `/conta` | Saldo e extrato |
+| `/pix/recebimento` | Chaves Pix e QR estático/dinâmico |
+| `/pix/pagamento` | Intenção, confirmação (dinheiro real) e status |
+| `/webhooks` | Configuração, assinatura HMAC e deduplicação |
+| `/erros`, `/retries`, `/homologacao`, `/referencia` | Operação e referência |
+
+Publicação: o workflow da HostGator também gera a documentação e envia `docs-site/out/` (com
+`deploy/htaccess-docs`) para `public_html/docs/`. Configuração única:
+
+1. No cPanel da HostGator, em **Domínios → Subdomínios**, crie `docs.lottopag.com` com a raiz
+   `public_html/docs` e ative o SSL (AutoSSL).
+2. Opcional, em **Settings → Secrets and variables → Actions → Variables**: `FTP_DOCS_SERVER_DIR`
+   (padrão `./public_html/docs/`, se o cPanel usar outra pasta) e `DOCS_SITE_URL` (padrão
+   `https://docs.lottopag.com`). Em builds locais sem `NEXT_PUBLIC_DOCS_URL`, o portal bloqueia a indexação.
+
+Textos e rotas: páginas em `docs-site/src/app/**`, navegação e busca em `docs-site/src/content/nav.ts`.
+
 ## Onde configurar
 
 - **Marca, domínio, contatos, links legais:** `src/config/site.ts`

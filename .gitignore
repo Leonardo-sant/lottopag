@@ -44,3 +44,8 @@ next-env.d.ts
 # capturas locais de revisão de design e configs locais do editor/agente
 .impeccable/review/
 .claude/
+
+# portal de documentação (docs-site/)
+/docs-site/.next/
+/docs-site/out/
+/docs-site/next-env.d.ts

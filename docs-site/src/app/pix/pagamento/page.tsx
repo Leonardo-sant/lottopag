@@ -1,0 +1,282 @@
+import type { Metadata } from "next";
+import Link from "next/link";
+import { Callout } from "@docs/components/callout";
+import { CodeBlock } from "@docs/components/code-block";
+import { DocPage } from "@docs/components/doc-page";
+import { DocTable } from "@docs/components/doc-table";
+import { Endpoint } from "@docs/components/endpoint";
+import { C, List, Section, Sub } from "@docs/components/section";
+import type { SeqStep } from "@docs/content/flow";
+
+export const metadata: Metadata = {
+  title: "Pagamento Pix",
+  description: "Preparar, revisar, confirmar e acompanhar transferências Pix na API Lottopag.",
+};
+
+const steps: SeqStep[] = [
+  { from: "app", to: "api", kind: "request", method: "POST", label: "/v1/pix/intents", note: "chave Pix ou copia e cola", anchor: "preparar-chave" },
+  { from: "api", to: "app", kind: "response", label: "READY · recipient · expiresAt", note: "nenhum dinheiro enviado", anchor: "preparar-copia-e-cola" },
+  { from: "app", to: "app", kind: "action", label: "Revisar destinatário, valor e expiresAt", anchor: "revisar" },
+  { from: "app", to: "api", kind: "request", method: "POST", label: "/v1/pix/intents/{id}/confirm", note: "Idempotency-Key", anchor: "confirmar" },
+  { from: "api", to: "app", kind: "response", label: "202 · PROCESSING", note: "resultado não final", anchor: "confirmar" },
+  { from: "api", to: "hook", kind: "request", label: "pix.transfer.status_changed", note: "notificação assinada", href: "/webhooks/#assinatura" },
+  { from: "app", to: "api", kind: "request", method: "GET", label: "/v1/pix/transfers/{id}", note: "pix:read", anchor: "status" },
+  { from: "api", to: "app", kind: "response", label: "COMPLETED ou REJECTED", note: "estado terminal", anchor: "status" },
+];
+
+export default function Pagamento() {
+  return (
+    <DocPage
+      href="/pix/pagamento/"
+      title="Pagamento Pix"
+      lead={
+        <p>
+          O pagamento acontece em duas etapas. Preparar uma intenção devolve os dados para revisão e não envia dinheiro;
+          a confirmação é a etapa que efetiva a transferência. Depois, acompanhe o status pela consulta e pelo webhook.
+        </p>
+      }
+      flow={{
+        lanes: ["app", "api", "hook"],
+        steps,
+        caption: "Sequência de pagamento Pix: preparar, revisar, confirmar, notificar e consultar.",
+      }}
+      outline={[
+        { anchor: "ciclo", label: "Estados do pagamento" },
+        { anchor: "preparar-chave", label: "Preparar por chave Pix" },
+        { anchor: "preparar-copia-e-cola", label: "Preparar por copia e cola" },
+        { anchor: "revisar", label: "Revisar antes de confirmar" },
+        { anchor: "confirmar", label: "Confirmar a intenção" },
+        { anchor: "idempotencia", label: "Idempotency-Key" },
+        { anchor: "status", label: "Consultar a transferência" },
+        { anchor: "conciliacao", label: "Conciliação" },
+      ]}
+    >
+      <Section id="ciclo" title="Estados do pagamento">
+        <DocTable
+          columns={["Fase", "Estado", "O que fazer"]}
+          rows={[
+            ["Intenção preparada", <><C>READY</C>, com <C>recipient</C> e <C>expiresAt</C></>, "Validar destinatário, valor e validade antes de confirmar."],
+            ["Confirmação aceita", <>HTTP <C>202</C> com <C>PROCESSING</C></>, "Continuar acompanhando. O pagamento ainda não está concluído."],
+            ["Em andamento", <C key="p">PROCESSING</C>, "Consultar a transferência e receber atualizações pelo webhook."],
+            ["Finalizado", <><C>COMPLETED</C> ou <C>REJECTED</C></>, "Registrar o desfecho e conciliar."],
+          ]}
+        />
+        <Sub>Um identificador do início ao fim</Sub>
+        <p>
+          O <C>id</C> devolvido na preparação é o <C>intent_id</C>. O mesmo UUID vai no caminho da confirmação e, depois de
+          confirmada, na consulta da transferência. Uma intenção não confirmada ainda não é uma transferência.
+        </p>
+      </Section>
+
+      <Endpoint
+        id="preparar-chave"
+        method="POST"
+        path="/v1/pix/intents"
+        title="Preparar por chave Pix"
+        auth="Bearer"
+        scope="pix:write"
+        effect="prepares"
+      >
+        <CodeBlock
+          lang="json"
+          title="Corpo"
+          code={`{
+  "amount": 2.0,
+  "key": "replace-with-real-pix-key",
+  "keyType": "EMAIL"
+}`}
+        />
+        <DocTable
+          columns={["Campo", "Uso"]}
+          code
+          rows={[
+            ["amount", "Valor do pagamento, como número JSON."],
+            ["key", "Chave Pix de destino. O valor do exemplo é um marcador, não um destinatário de teste."],
+            ["keyType", <>Opcional. Tipo da chave, por exemplo <C>EMAIL</C>.</>],
+          ]}
+        />
+        <CodeBlock
+          title="Requisição"
+          code={`curl --request POST "$BASE_URL/v1/pix/intents" \\
+  --header "Authorization: Bearer $ACCESS_TOKEN" \\
+  --header 'Content-Type: application/json' \\
+  --data-raw '{"amount":2.0,"key":"<chave Pix verificada>","keyType":"EMAIL"}'`}
+        />
+        <Sub>Resposta</Sub>
+        <p>
+          Traz <C>id</C>, <C>amount</C>, <C>currency</C>, <C>expiresAt</C>, <C>status</C> igual a <C>READY</C> e{" "}
+          <C>recipient</C>. Salve o <C>id</C> como <C>INTENT_ID</C> e mostre os dados retornados para revisão.
+        </p>
+        <p className="text-[0.9375rem] !text-ink-muted">
+          A preparação não movimenta dinheiro: o efeito real acontece só na confirmação.
+        </p>
+      </Endpoint>
+
+      <Endpoint
+        id="preparar-copia-e-cola"
+        method="POST"
+        path="/v1/pix/intents"
+        title="Preparar por copia e cola"
+        auth="Bearer"
+        scope="pix:write"
+        effect="prepares"
+      >
+        <p>
+          Mesma rota, com o código Pix copia e cola no lugar de <C>key</C> e <C>keyType</C>.
+        </p>
+        <CodeBlock
+          lang="json"
+          title="Corpo"
+          code={`{
+  "amount": 2.0,
+  "copyPaste": "replace-with-pix-copy-paste-code"
+}`}
+        />
+        <DocTable
+          columns={["Campo", "Uso"]}
+          code
+          rows={[
+            ["amount", "Valor informado na preparação."],
+            ["copyPaste", "Código Pix completo."],
+            ["key / keyType", <>Não envie junto com <C>copyPaste</C>.</>],
+          ]}
+        />
+        <CodeBlock
+          title="Requisição"
+          code={`curl --request POST "$BASE_URL/v1/pix/intents" \\
+  --header "Authorization: Bearer $ACCESS_TOKEN" \\
+  --header 'Content-Type: application/json' \\
+  --data-raw '{"amount":2.0,"copyPaste":"<codigo Pix completo e verificado>"}'`}
+        />
+        <Callout tone="warning" title="Uma forma de destino por requisição">
+          <p>
+            Escolha chave Pix ou copia e cola. Não envie <C>key</C>, <C>keyType</C> e <C>copyPaste</C> juntos para tentar um
+            fallback. Revise o valor retornado: não presuma que o <C>amount</C> enviado prevalece sobre um valor embutido no
+            código.
+          </p>
+        </Callout>
+      </Endpoint>
+
+      <Section id="revisar" title="Revisar antes de confirmar">
+        <List
+          items={[
+            <>Compare o <C>recipient</C> retornado com quem deveria receber.</>,
+            <>Confira <C>amount</C> e <C>currency</C>; não reaproveite valores de uma intenção anterior.</>,
+            <>Confirme que <C>expiresAt</C> ainda não passou.</>,
+          ]}
+        />
+        <Callout tone="money" title="Não confirme automaticamente">
+          <p>
+            <C>READY</C> não é autorização para pagar. A revisão do destinatário e do valor faz parte do fluxo; automatize a
+            confirmação só com uma regra de aprovação explícita do seu negócio.
+          </p>
+        </Callout>
+      </Section>
+
+      <Endpoint
+        id="confirmar"
+        method="POST"
+        path="/v1/pix/intents/{intent_id}/confirm"
+        title="Confirmar a intenção"
+        auth="Bearer"
+        scope="pix:write"
+        effect="money"
+      >
+        <DocTable
+          columns={["Entrada", "Regra"]}
+          rows={[
+            [<C key="i">intent_id</C>, "No caminho. UUID de uma intenção recém-preparada e revisada."],
+            [<C key="a">Authorization</C>, <>Bearer <C>access_token</C>.</>],
+            [<C key="k">Idempotency-Key</C>, "Obrigatório. De 1 a 128 caracteres: letras, dígitos, _, ponto, dois-pontos ou hífen."],
+            ["Corpo", <>Nenhum. Não é necessário repetir <C>amount</C> ou <C>recipient</C>.</>],
+          ]}
+        />
+        <CodeBlock
+          title="Requisição · envia dinheiro real"
+          code={`# Execute somente depois da revisão e autorização do pagamento.
+curl --request POST \\
+  "$BASE_URL/v1/pix/intents/$INTENT_ID/confirm" \\
+  --header "Authorization: Bearer $ACCESS_TOKEN" \\
+  --header "Idempotency-Key: $IDEMPOTENCY_KEY"`}
+        />
+        <Sub>Resposta assíncrona</Sub>
+        <p>
+          A confirmação aceita responde HTTP <C>202</C> com <C>status</C> <C>PROCESSING</C>, um resultado não final. Siga
+          para a <a href="#status">consulta da transferência</a> ou aguarde o{" "}
+          <Link href="/webhooks/">webhook</Link>.
+        </p>
+        <CodeBlock
+          lang="json"
+          title="Resposta · exemplo parcial"
+          code={`{
+  "status": "PROCESSING"
+}`}
+        />
+        <Callout tone="warning" title="Timeout ou resposta perdida">
+          <p>
+            O pagamento pode ter sido aceito mesmo sem resposta. Consulte a transferência e concilie. Se repetir a
+            confirmação, use o mesmo <C>INTENT_ID</C> e a mesma <C>IDEMPOTENCY_KEY</C>. Nunca prepare uma nova intenção para
+            substituir um resultado desconhecido: isso pode gerar dois pagamentos.
+          </p>
+        </Callout>
+      </Endpoint>
+
+      <Section id="idempotencia" title="Idempotency-Key">
+        <p>
+          A chave identifica <strong className="font-semibold">um pagamento</strong>, não uma tentativa HTTP. Gere uma chave
+          por pagamento e mantenha-a estável em todas as repetições da mesma confirmação. Um novo pagamento precisa de uma
+          nova chave; nunca reutilize a chave de um pagamento antigo.
+        </p>
+        <p>
+          Antes de automatizar repetições, alinhe com a Lottopag o tempo de retenção das chaves e a resposta em caso de
+          conflito.
+        </p>
+      </Section>
+
+      <Endpoint
+        id="status"
+        method="GET"
+        path="/v1/pix/transfers/{intent_id}"
+        title="Consultar a transferência"
+        auth="Bearer"
+        scope="pix:read"
+        effect="read"
+      >
+        <p>Use o UUID da intenção que já foi confirmada.</p>
+        <CodeBlock
+          code={`curl --request GET "$BASE_URL/v1/pix/transfers/$INTENT_ID" \\
+  --header "Authorization: Bearer $ACCESS_TOKEN"`}
+        />
+        <Sub>Campos da resposta</Sub>
+        <DocTable
+          columns={["Campo", "Interpretação"]}
+          code
+          rows={[
+            ["id", "Identificador da transferência."],
+            ["amount / currency", "Valor e moeda da operação."],
+            ["status", <><C>PROCESSING</C> é não final; <C>COMPLETED</C> e <C>REJECTED</C> são terminais.</>],
+            ["providerTransactionId", "Identificador da transação no provedor, quando disponível. Pode não vir em todos os estados."],
+          ]}
+        />
+        <p>
+          Use a consulta quando a notificação atrasar, quando a confirmação tiver resultado incerto ou para conferir o estado
+          atual. Controle a frequência das consultas com backoff.
+        </p>
+      </Endpoint>
+
+      <Section id="conciliacao" title="Conciliação">
+        <List
+          items={[
+            <>Persista localmente <C>intent_id</C>, a chave de idempotência, o valor e o último estado conhecido.</>,
+            <>Com <C>PROCESSING</C>, mantenha a operação pendente; não a apresente como concluída.</>,
+            <>
+              Com <C>COMPLETED</C> ou <C>REJECTED</C>, registre o desfecho e o <C>providerTransactionId</C> quando houver.
+            </>,
+            <>Não presuma ordem de entrega dos webhooks. Em dúvida, consulte o estado atual.</>,
+            <>Não converta tempo decorrido em <C>REJECTED</C> por conta própria.</>,
+          ]}
+        />
+      </Section>
+    </DocPage>
+  );
+}

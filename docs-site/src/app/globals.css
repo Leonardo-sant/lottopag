@@ -1,0 +1,314 @@
+@import "tailwindcss";
+
+@theme {
+  --font-sans: var(--font-instrument-sans), ui-sans-serif, system-ui, sans-serif;
+  --font-mono: var(--font-jetbrains-mono), ui-monospace, "SFMono-Regular", Menlo, Consolas, monospace;
+
+  /* Marca Lottopag — mesmas cores do site institucional */
+  --color-brand: #f2b70c;
+  --color-brand-soft: #f7c93f;
+  --color-brand-wash: #fdf3d4;
+  --color-brand-ink: #8a6400;
+  --color-brand-ink-strong: #6e5000;
+
+  --color-coal-950: #050506;
+  --color-coal-900: #0e0e10;
+  --color-coal-800: #18181b;
+  --color-coal-700: #27272a;
+  --color-paper: #f7f7f5;
+  --color-paper-2: #efefeb;
+  --color-rule: #e0e0dc;
+  --color-rule-dark: #2c2c30;
+
+  --color-ink: #0e0e10;
+  --color-ink-muted: #4a4a50;
+  --color-mist: #a1a1aa;
+  --color-mist-strong: #d4d4d8;
+
+  --ease-out-expo: cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+:root {
+  color-scheme: light;
+  --header-h: 60px;
+}
+
+html {
+  scroll-behavior: smooth;
+  scroll-padding-top: calc(var(--header-h) + 24px);
+  -webkit-text-size-adjust: 100%;
+  scrollbar-color: #b4b4b0 var(--color-paper);
+}
+
+body {
+  background: var(--color-paper);
+  color: var(--color-ink);
+  font-family: var(--font-sans);
+  text-rendering: optimizeLegibility;
+}
+
+::selection {
+  background: var(--color-brand);
+  color: var(--color-coal-950);
+}
+
+:focus-visible {
+  outline: 2px solid var(--color-brand-ink);
+  outline-offset: 3px;
+  border-radius: 4px;
+}
+
+.surface-dark :focus-visible {
+  outline-color: var(--color-brand);
+}
+
+::-webkit-scrollbar {
+  width: 10px;
+  height: 10px;
+}
+::-webkit-scrollbar-track {
+  background: transparent;
+}
+::-webkit-scrollbar-thumb {
+  background: #b4b4b0;
+  border-radius: 999px;
+  border: 2px solid var(--color-paper);
+}
+.surface-dark ::-webkit-scrollbar-thumb {
+  background: #3f3f46;
+  border-color: var(--color-coal-900);
+}
+
+input {
+  caret-color: var(--color-brand-ink);
+}
+
+h1,
+h2,
+h3 {
+  text-wrap: balance;
+}
+
+p,
+li {
+  text-wrap: pretty;
+}
+
+.tabular {
+  font-variant-numeric: tabular-nums;
+}
+
+/* ---------- Texto corrido da documentação ---------- */
+
+.prose-doc p {
+  margin-top: 1rem;
+  line-height: 1.7;
+  color: var(--color-ink);
+  max-width: 68ch;
+}
+
+.prose-doc ul.doc-list {
+  margin-top: 1rem;
+  max-width: 68ch;
+}
+
+.prose-doc ul.doc-list > li {
+  position: relative;
+  padding-left: 1.25rem;
+  line-height: 1.65;
+}
+
+.prose-doc ul.doc-list > li + li {
+  margin-top: 0.5rem;
+}
+
+.prose-doc ul.doc-list > li::before {
+  content: "";
+  position: absolute;
+  left: 0.2rem;
+  top: 0.72em;
+  width: 0.45rem;
+  height: 2px;
+  background: var(--color-brand-ink);
+}
+
+.prose-doc a:not([data-plain]) {
+  color: var(--color-ink);
+  font-weight: 500;
+  text-decoration: underline;
+  text-decoration-color: var(--color-brand);
+  text-decoration-thickness: 2px;
+  text-underline-offset: 4px;
+  transition: text-decoration-color 200ms;
+}
+
+.prose-doc a:not([data-plain]):hover {
+  text-decoration-color: var(--color-ink);
+}
+
+/* Código em linha */
+.prose-doc :not(pre) > code:not(.code-raw),
+.inline-code {
+  font-family: var(--font-mono);
+  font-size: 0.84em;
+  padding: 0.12em 0.38em;
+  border-radius: 5px;
+  background: var(--color-paper-2);
+  box-shadow: inset 0 0 0 1px var(--color-rule);
+  color: var(--color-ink);
+  overflow-wrap: anywhere;
+}
+
+/* ---------- Tabelas ---------- */
+
+.doc-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 0.9375rem;
+}
+
+.doc-table thead th {
+  text-align: left;
+  font-size: 0.8125rem;
+  font-weight: 600;
+  color: var(--color-ink-muted);
+  padding: 0 1rem 0.625rem 0;
+  border-bottom: 2px solid var(--color-ink);
+}
+
+.doc-table tbody td {
+  padding: 0.8rem 1rem 0.8rem 0;
+  border-bottom: 1px solid var(--color-rule);
+  vertical-align: top;
+  line-height: 1.55;
+}
+
+.doc-table tbody td:first-child {
+  font-weight: 500;
+  white-space: nowrap;
+}
+
+@media (max-width: 639px) {
+  .doc-table thead {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip: rect(0 0 0 0);
+  }
+  .doc-table tbody tr {
+    display: block;
+    padding: 0.8rem 0;
+    border-bottom: 1px solid var(--color-rule);
+  }
+  .doc-table tbody tr:first-child {
+    border-top: 2px solid var(--color-ink);
+  }
+  .doc-table tbody td {
+    display: block;
+    padding: 0;
+    border: 0;
+    white-space: normal !important;
+  }
+  .doc-table tbody td + td {
+    margin-top: 0.3rem;
+    color: var(--color-ink-muted);
+  }
+  .doc-table tbody td[data-label]:not(:first-child)::before {
+    content: attr(data-label) " · ";
+    font-weight: 600;
+    color: var(--color-ink);
+  }
+}
+
+/* ---------- Código ---------- */
+
+.code-scroll {
+  scrollbar-color: #3f3f46 var(--color-coal-900);
+}
+
+.tok-comment {
+  color: #8b8b93;
+}
+.tok-string {
+  color: var(--color-brand);
+}
+.tok-number {
+  color: var(--color-brand-soft);
+}
+.tok-key {
+  color: #f4f4f5;
+}
+.tok-flag {
+  color: var(--color-mist-strong);
+}
+.tok-var {
+  color: #fde58a;
+}
+.tok-keyword {
+  color: #ffffff;
+  font-weight: 600;
+}
+.tok-plain {
+  color: #c9c9cf;
+}
+
+/* ---------- Diagrama de sequência ---------- */
+
+.seq-line {
+  height: 2px;
+  background: currentColor;
+}
+
+.seq-line[data-kind="response"] {
+  background: repeating-linear-gradient(90deg, currentColor 0 6px, transparent 6px 11px);
+}
+
+.seq-row[data-active="true"] .seq-line {
+  background: repeating-linear-gradient(90deg, currentColor 0 8px, transparent 8px 13px);
+  animation: seq-run 0.9s linear infinite;
+}
+
+.seq-row[data-active="true"] .seq-line[data-dir="left"] {
+  animation-direction: reverse;
+}
+
+@keyframes seq-run {
+  to {
+    background-position: 13px 0;
+  }
+}
+
+/* Marcador de passo aceso: entra com um leve desfoque, a partir do estado visível */
+@keyframes step-lit {
+  from {
+    filter: blur(1.5px);
+    transform: scale(0.92);
+  }
+  to {
+    filter: none;
+    transform: none;
+  }
+}
+
+.step-lit {
+  animation: step-lit 420ms var(--ease-out-expo);
+}
+
+/* Diálogo de busca */
+dialog.search-dialog::backdrop {
+  background: rgb(5 5 6 / 0.55);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  html {
+    scroll-behavior: auto;
+  }
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+  }
+}

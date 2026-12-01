@@ -55,3 +55,17 @@ nós e pulsos mais espaçados. Com movimento reduzido: quadro estático. Pausa f
 Um momento autoral: o painel "Fluxo ilustrativo" avança estados das transações a cada 2,2 s e as rotas
 tracejadas correm entre estágios. Hover com deslocamento curto de setas (ease-out-expo). Tudo
 desligado com `prefers-reduced-motion`.
+
+## Portal de documentação (docs.lottopag.com, `docs-site/`)
+
+Mesmo mundo, em modo leitura. Tokens repetidos em `docs-site/src/app/globals.css`, mais
+`brand-wash` (`#FDF3D4`, fundo de aviso e de passo aceso) e JetBrains Mono, usada só em código,
+rotas e identificadores.
+
+- **Moldura:** barra carvão de 60px com logotipo negativo, "Docs", busca (Ctrl K / `/`) e régua amarela de 2px; menu lateral em papel com grupos (Começar, Fluxos, Operação, Referência) e, na página atual, as rotas dela; coluna direita (≥1280px) com mini-diagrama e sumário.
+- **Diagrama de sequência** (`sequence-diagram.tsx`): raias Sua aplicação · API Lottopag (carvão) · Seu webhook/Pagador, linhas de vida tracejadas, setas cheias para chamadas e tracejadas para respostas, passos numerados que levam à rota. O passo da seção em leitura acende em amarelo e a seta corre no sentido da chamada; no celular vira lista numerada.
+- **Rota** (`endpoint.tsx`): régua preta de 2px, título h2, barra carvão com método + caminho (parâmetros em amarelo) e copiar URL, ficha com autenticação, escopo e efeito. "Envia dinheiro real" (fundo preto, texto amarelo) é exclusivo da confirmação Pix.
+- **Métodos:** GET contorno, POST amarelo, PUT preto com amarelo, DELETE preto.
+- **Código:** painel carvão, strings amarelas, comentários cinza, botão copiar.
+- **Avisos:** nota (branco), atenção (`brand-wash`) e dinheiro (carvão, ícone amarelo). Sem faixa lateral colorida.
+- **Tabelas:** cabeçalho com régua preta de 2px; abaixo de 640px cada linha vira bloco rotulado.
