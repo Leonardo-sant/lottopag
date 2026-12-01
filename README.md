@@ -77,12 +77,16 @@ npm run docs:build      # gera docs-site/out/
 | `/erros`, `/retries`, `/homologacao`, `/referencia` | Operação e referência |
 
 Publicação: o workflow da HostGator também gera a documentação e envia `docs-site/out/` (com
-`deploy/htaccess-docs`) para `public_html/docs/`. Configuração única:
+`deploy/htaccess-docs`) para a pasta `docs/` dentro da raiz do site (`public_html/docs`).
+Configuração única:
 
 1. No cPanel da HostGator, em **Domínios → Subdomínios**, crie `docs.lottopag.com` com a raiz
-   `public_html/docs` e ative o SSL (AutoSSL).
-2. Opcional, em **Settings → Secrets and variables → Actions → Variables**: `FTP_DOCS_SERVER_DIR`
-   (padrão `./public_html/docs/`, se o cPanel usar outra pasta) e `DOCS_SITE_URL` (padrão
+   `public_html/docs`.
+2. O DNS de lottopag.com está no **Cloudflare**: crie lá um registro `A` com nome `docs`, apontando
+   para o mesmo IP do registro `A` de `lottopag.com`. Depois ative o SSL (AutoSSL no cPanel ou
+   proxy do Cloudflare).
+3. Opcional, em **Settings → Secrets and variables → Actions → Variables**: `FTP_DOCS_SERVER_DIR`
+   (padrão: `docs/` dentro de `FTP_SERVER_DIR`) e `DOCS_SITE_URL` (padrão
    `https://docs.lottopag.com`). Em builds locais sem `NEXT_PUBLIC_DOCS_URL`, o portal bloqueia a indexação.
 
 Textos e rotas: páginas em `docs-site/src/app/**`, navegação e busca em `docs-site/src/content/nav.ts`.
