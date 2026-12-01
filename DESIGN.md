@@ -69,3 +69,7 @@ rotas e identificadores.
 - **Código:** painel carvão, strings amarelas, comentários cinza, botão copiar.
 - **Avisos:** nota (branco), atenção (`brand-wash`) e dinheiro (carvão, ícone amarelo). Sem faixa lateral colorida.
 - **Tabelas:** cabeçalho com régua preta de 2px; abaixo de 640px cada linha vira bloco rotulado.
+- **Exemplos interativos** (`request-example.tsx`): cada requisição em abas curl / Node.js / Python (escolha lembrada), gerada de um modelo único (`lib/request.ts`). O painel **Seus valores** (folha à direita, carvão no topo) preenche os exemplos; valores só em memória, segredos mascarados na tela e completos na cópia.
+- **Reprodução do fluxo:** barra sob o diagrama com "Reproduzir fluxo" (pílula amarela), anterior/próximo, "Passo n de N" e a explicação do passo; a reprodução manda no destaque até "Voltar à leitura".
+- **Ferramentas** (`tools.tsx`): moldura branca com faixa de título em papel e ícone dourado; resultado em faixa de veredito (ok = preto com ícone amarelo, limite = `brand-wash`, erro = vermelho terroso `#fbe9e6`/`#7a2116`).
+- **IA:** "Copiar para IA" (pílula preta, ícone amarelo) e "Ver em Markdown" sob o título de cada página; arquivos `/llms.txt`, `/llms-full.txt` e `/md/*.md` gerados de `content/ai-docs.ts`.

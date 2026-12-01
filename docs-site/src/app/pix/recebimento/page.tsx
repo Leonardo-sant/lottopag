@@ -5,6 +5,8 @@ import { CodeBlock } from "@docs/components/code-block";
 import { DocPage } from "@docs/components/doc-page";
 import { DocTable } from "@docs/components/doc-table";
 import { Endpoint } from "@docs/components/endpoint";
+import { RequestExample } from "@docs/components/request-example";
+import { requests } from "@docs/content/requests";
 import { C, Section, Sub } from "@docs/components/section";
 import type { SeqStep } from "@docs/content/flow";
 
@@ -14,12 +16,30 @@ export const metadata: Metadata = {
 };
 
 const steps: SeqStep[] = [
-  { from: "app", to: "api", kind: "request", method: "GET", label: "/v1/pix/keys", note: "pix:read", anchor: "chaves" },
-  { from: "api", to: "app", kind: "response", label: "type · key · createdAt", anchor: "chaves" },
-  { from: "app", to: "api", kind: "request", method: "POST", label: "/v1/pix/qr-codes", note: "{} ou { amount }", anchor: "qr-estatico" },
-  { from: "api", to: "app", kind: "response", label: "copyPaste · qrCodeId · type", anchor: "qr-dinamico" },
-  { from: "app", to: "payer", kind: "request", label: "Exibe o QR ou o copia e cola", anchor: "conciliacao" },
-  { from: "payer", to: "payer", kind: "action", label: "Paga pelo app do banco", anchor: "conciliacao" },
+  {
+    from: "app", to: "api", kind: "request", method: "GET", label: "/v1/pix/keys", note: "pix:read", anchor: "chaves",
+    detail: "Lista as chaves Pix da conta. Serve para confirmar que existe uma chave aleatória, usada na criação do QR.",
+  },
+  {
+    from: "api", to: "app", kind: "response", label: "type · key · createdAt", anchor: "chaves",
+    detail: "Cada chave vem com tipo, valor e data de criação. A rota não cria nem altera chaves.",
+  },
+  {
+    from: "app", to: "api", kind: "request", method: "POST", label: "/v1/pix/qr-codes", note: "{} ou { amount }", anchor: "qr-estatico",
+    detail: "Corpo vazio cria um QR estático; com amount, um QR dinâmico que expira em 2 horas. A criação não é idempotente.",
+  },
+  {
+    from: "api", to: "app", kind: "response", label: "copyPaste · qrCodeId · type", anchor: "qr-dinamico",
+    detail: "A API devolve o código copia e cola, o identificador do QR e o tipo (STATIC ou DYNAMIC).",
+  },
+  {
+    from: "app", to: "payer", kind: "request", label: "Exibe o QR ou o copia e cola", anchor: "conciliacao",
+    detail: "Sua aplicação apresenta o código ao pagador. Criar o QR não significa que alguém pagou.",
+  },
+  {
+    from: "payer", to: "payer", kind: "action", label: "Paga pelo app do banco", anchor: "conciliacao",
+    detail: "O pagador conclui no banco dele. Confirme o crédito pelo processo de conciliação combinado com a Lottopag.",
+  },
 ];
 
 export default function Recebimento() {
@@ -64,10 +84,7 @@ export default function Recebimento() {
 
       <Endpoint id="chaves" method="GET" path="/v1/pix/keys" title="Listar chaves Pix" auth="Bearer" scope="pix:read" effect="read">
         <p>Lista as chaves da conta autenticada. A rota não cria, altera nem exclui chaves.</p>
-        <CodeBlock
-          code={`curl --request GET "$BASE_URL/v1/pix/keys" \\
-  --header "Authorization: Bearer $ACCESS_TOKEN"`}
-        />
+        <RequestExample request={requests.pixKeys} />
         <Sub>Campos de cada chave</Sub>
         <DocTable
           columns={["Campo", "Descrição"]}
@@ -93,12 +110,7 @@ export default function Recebimento() {
         effect="creates"
       >
         <p>Envie um corpo JSON vazio para um QR sem valor fixo.</p>
-        <CodeBlock
-          code={`curl --request POST "$BASE_URL/v1/pix/qr-codes" \\
-  --header "Authorization: Bearer $ACCESS_TOKEN" \\
-  --header 'Content-Type: application/json' \\
-  --data-raw '{}'`}
-        />
+        <RequestExample request={requests.qrStatic} />
         <p>
           A resposta traz <C>copyPaste</C>, <C>qrCodeId</C> e <C>type</C> igual a <C>STATIC</C>. O código não é
           personalizável.
@@ -133,16 +145,10 @@ export default function Recebimento() {
             [<C key="a">amount</C>, "Número JSON positivo, com no máximo duas casas decimais."],
             ["Chave usada", "Primeira chave aleatória disponível na conta."],
             ["Expiração", "7.200 segundos (2 horas). Não é configurável no corpo."],
-            ["Idempotência", <>Não idempotente. A rota não aceita <C>Idempotency-Key</C>.</>],
+            ["Idempotência", <>Não idempotente. Não há <C>Idempotency-Key</C> nesta rota.</>],
           ]}
         />
-        <CodeBlock
-          title="Requisição"
-          code={`curl --request POST "$BASE_URL/v1/pix/qr-codes" \\
-  --header "Authorization: Bearer $ACCESS_TOKEN" \\
-  --header 'Content-Type: application/json' \\
-  --data-raw '{"amount":10.0}'`}
-        />
+        <RequestExample title="Requisição" request={requests.qrDynamic} />
         <Sub>Campos da resposta</Sub>
         <DocTable
           columns={["Campo", "Uso"]}

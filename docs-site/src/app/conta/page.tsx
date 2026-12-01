@@ -1,9 +1,11 @@
 import type { Metadata } from "next";
 import { Callout } from "@docs/components/callout";
-import { CodeBlock } from "@docs/components/code-block";
 import { DocPage } from "@docs/components/doc-page";
 import { DocTable } from "@docs/components/doc-table";
 import { Endpoint } from "@docs/components/endpoint";
+import { RequestExample } from "@docs/components/request-example";
+import { StatementRangeTool } from "@docs/components/tools";
+import { requests } from "@docs/content/requests";
 import { C, List, Section, Sub } from "@docs/components/section";
 import type { SeqStep } from "@docs/content/flow";
 
@@ -13,11 +15,26 @@ export const metadata: Metadata = {
 };
 
 const steps: SeqStep[] = [
-  { from: "app", to: "api", kind: "request", method: "POST", label: "/oauth/token", note: "token válido", href: "/autenticacao/#token" },
-  { from: "app", to: "api", kind: "request", method: "GET", label: "/v1/balance", note: "balance:read", anchor: "saldo" },
-  { from: "api", to: "app", kind: "response", label: "amount · currency", anchor: "saldo" },
-  { from: "app", to: "api", kind: "request", method: "GET", label: "/v1/statements", note: "from · to (opcionais)", anchor: "extrato" },
-  { from: "api", to: "app", kind: "response", label: "lançamentos · possiblyTruncated", note: "até 20 itens", anchor: "completude" },
+  {
+    from: "app", to: "api", kind: "request", method: "POST", label: "/oauth/token", note: "token válido", href: "/autenticacao/#token",
+    detail: "Antes de consultar, a integração precisa de um access_token válido, emitido com a credencial.",
+  },
+  {
+    from: "app", to: "api", kind: "request", method: "GET", label: "/v1/balance", note: "balance:read", anchor: "saldo",
+    detail: "Consulta de saldo, sem parâmetros. Responde sempre pela conta vinculada à credencial.",
+  },
+  {
+    from: "api", to: "app", kind: "response", label: "amount · currency", anchor: "saldo",
+    detail: "A resposta traz amount e currency (BRL). Confirme em homologação a escala de amount antes de exibir valores.",
+  },
+  {
+    from: "app", to: "api", kind: "request", method: "GET", label: "/v1/statements", note: "from · to (opcionais)", anchor: "extrato",
+    detail: "Consulta de extrato. from e to são opcionais, em YYYY-MM-DD, com no máximo 31 dias e data final não futura.",
+  },
+  {
+    from: "api", to: "app", kind: "response", label: "lançamentos · possiblyTruncated", note: "até 20 itens", anchor: "completude",
+    detail: "Cada consulta retorna até 20 itens. possiblyTruncated indica que pode haver mais lançamentos no período.",
+  },
 ];
 
 export default function Conta() {
@@ -41,10 +58,7 @@ export default function Conta() {
     >
       <Endpoint id="saldo" method="GET" path="/v1/balance" title="Consultar o saldo" auth="Bearer" scope="balance:read" effect="read">
         <p>Sem query string e sem corpo. Responde pela conta vinculada à credencial.</p>
-        <CodeBlock
-          code={`curl --request GET "$BASE_URL/v1/balance" \\
-  --header "Authorization: Bearer $ACCESS_TOKEN"`}
-        />
+        <RequestExample request={requests.balance} />
         <Sub>Campos da resposta</Sub>
         <DocTable
           columns={["Campo", "Descrição"]}
@@ -87,18 +101,9 @@ export default function Conta() {
             </>,
           ]}
         />
-        <CodeBlock
-          title="Intervalo padrão"
-          code={`curl --request GET "$BASE_URL/v1/statements" \\
-  --header "Authorization: Bearer $ACCESS_TOKEN"`}
-        />
-        <CodeBlock
-          title="Intervalo explícito"
-          code={`curl --get "$BASE_URL/v1/statements" \\
-  --header "Authorization: Bearer $ACCESS_TOKEN" \\
-  --data-urlencode 'from=2026-11-01' \\
-  --data-urlencode 'to=2026-11-30'`}
-        />
+        <RequestExample title="Intervalo padrão" request={requests.statements} />
+        <RequestExample title="Intervalo explícito" request={requests.statementsRange} />
+        <StatementRangeTool />
       </Endpoint>
 
       <Section id="completude" title="Extrato truncado">

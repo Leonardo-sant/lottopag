@@ -3,6 +3,8 @@ import { ArrowLeft, ArrowRight } from "lucide-react";
 import type { ReactNode } from "react";
 import { allPages, docsMeta } from "@docs/content/nav";
 import type { LaneId, SeqStep } from "@docs/content/flow";
+import { aiPageFor } from "@docs/content/ai-docs";
+import { AiActions } from "./ai-actions";
 import { PageRail } from "./page-rail";
 import { SequenceDiagram } from "./sequence-diagram";
 import { SpyProvider } from "./spy";
@@ -23,6 +25,7 @@ export function DocPage({
   outline: { anchor: string; label: string }[];
   children: ReactNode;
 }) {
+  const aiPage = aiPageFor(href);
   const index = allPages.findIndex((page) => page.href === href);
   const prev = index > 0 ? allPages[index - 1] : null;
   const next = index >= 0 && index < allPages.length - 1 ? allPages[index + 1] : null;
@@ -37,6 +40,7 @@ export function DocPage({
           <div className="mt-5 max-w-[64ch] text-[1.0625rem] leading-relaxed text-ink-muted sm:text-[1.125rem]">
             {lead}
           </div>
+          {aiPage && <AiActions markdown={aiPage.markdown} mdPath={`/md/${aiPage.slug}.md`} />}
 
           {flow && <SequenceDiagram lanes={flow.lanes} steps={flow.steps} caption={flow.caption} />}
 

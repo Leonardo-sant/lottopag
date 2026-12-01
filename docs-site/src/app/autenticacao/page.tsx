@@ -5,8 +5,9 @@ import { DocPage } from "@docs/components/doc-page";
 import { DocTable } from "@docs/components/doc-table";
 import { Endpoint } from "@docs/components/endpoint";
 import { C, List, Section, Sub } from "@docs/components/section";
+import { RequestExample } from "@docs/components/request-example";
 import type { SeqStep } from "@docs/content/flow";
-import { docsMeta } from "@docs/content/nav";
+import { requests } from "@docs/content/requests";
 
 export const metadata: Metadata = {
   title: "Credenciais e token",
@@ -14,11 +15,26 @@ export const metadata: Metadata = {
 };
 
 const steps: SeqStep[] = [
-  { from: "app", to: "api", kind: "request", method: "GET", label: "/health", note: "público, opcional", anchor: "health" },
-  { from: "api", to: "app", kind: "response", label: "200 · gateway ativo", anchor: "health" },
-  { from: "app", to: "api", kind: "request", method: "POST", label: "/oauth/token", note: "Basic client_id:client_secret", anchor: "token" },
-  { from: "api", to: "app", kind: "response", label: "access_token", note: "válido por 1.800 s", anchor: "token" },
-  { from: "app", to: "api", kind: "request", label: "Rotas /v1", note: "Authorization: Bearer <access_token>", anchor: "bearer" },
+  {
+    from: "app", to: "api", kind: "request", method: "GET", label: "/health", note: "público, opcional", anchor: "health",
+    detail: "Teste opcional de conectividade, sem autenticação. Confirma que o gateway responde antes de pedir o token.",
+  },
+  {
+    from: "api", to: "app", kind: "response", label: "200 · gateway ativo", anchor: "health",
+    detail: "HTTP 200 indica que o processo do gateway está ativo. Não comprova o core bancário nem o provedor Pix.",
+  },
+  {
+    from: "app", to: "api", kind: "request", method: "POST", label: "/oauth/token", note: "Basic client_id:client_secret", anchor: "token",
+    detail: "Sua aplicação envia client_id e client_secret em HTTP Basic, com grant_type=client_credentials no corpo form-urlencoded. O IP de saída precisa estar na allowlist.",
+  },
+  {
+    from: "api", to: "app", kind: "response", label: "access_token", note: "válido por 1.800 s", anchor: "token",
+    detail: "A API devolve o access_token, válido por 30 minutos. Não há refresh token: para renovar, repita a emissão.",
+  },
+  {
+    from: "app", to: "api", kind: "request", label: "Rotas /v1", note: "Authorization: Bearer <access_token>", anchor: "bearer",
+    detail: "Todas as rotas /v1 recebem o token no header Authorization: Bearer. Cada uma exige o escopo correspondente.",
+  },
 ];
 
 export default function Autenticacao() {
@@ -65,12 +81,12 @@ export default function Autenticacao() {
 
       <Section id="variaveis" title="Variáveis dos exemplos">
         <p>
-          Os exemplos desta documentação usam variáveis de terminal. São nomes de conveniência, não variáveis exigidas pelo
-          servidor.
+          Os exemplos em curl, Node.js e Python leem credenciais e identificadores de variáveis de ambiente
+          (<C>$ACCESS_TOKEN</C>, <C>process.env.ACCESS_TOKEN</C>, <C>os.environ[&apos;ACCESS_TOKEN&apos;]</C>). São nomes de
+          conveniência, não variáveis exigidas pelo servidor. A URL base já vem preenchida.
         </p>
         <CodeBlock
-          code={`export BASE_URL='${docsMeta.baseUrl}'
-export CLIENT_ID='<identificador recebido>'
+          code={`export CLIENT_ID='<identificador recebido>'
 export CLIENT_SECRET='<segredo recebido>'
 # Após autenticar:
 export ACCESS_TOKEN='<access_token retornado>'
@@ -78,6 +94,10 @@ export ACCESS_TOKEN='<access_token retornado>'
 export INTENT_ID='<UUID retornado>'
 export IDEMPOTENCY_KEY='<chave estável deste pagamento>'`}
         />
+        <p>
+          Para testar sem exportar nada, use <strong className="font-semibold">Seus valores</strong> no topo da página: o
+          que você preencher entra direto nos exemplos, só nesta aba do navegador.
+        </p>
         <p className="!text-ink-muted text-[0.9375rem]">
           Evite expor segredos no histórico do shell ou em um terminal compartilhado.
         </p>
@@ -88,7 +108,7 @@ export IDEMPOTENCY_KEY='<chave estável deste pagamento>'`}
           Sem autenticação, query ou corpo. HTTP <C>200</C> indica que o processo do gateway está ativo. É um teste de
           conectividade: não verifica o core bancário nem o provedor Pix.
         </p>
-        <CodeBlock code={`curl --request GET "$BASE_URL/health"`} />
+        <RequestExample request={requests.health} />
       </Endpoint>
 
       <Endpoint
@@ -104,21 +124,13 @@ export IDEMPOTENCY_KEY='<chave estável deste pagamento>'`}
           rows={[
             ["Authorization", <>Basic, com <C>client_id</C> como usuário e <C>client_secret</C> como senha.</>],
             ["Content-Type", <><C>application/x-www-form-urlencoded</C>. Não envie JSON nesta rota.</>],
-            ["grant_type", <><C>client_credentials</C>. Obrigatório.</>],
+            ["grant_type", <><C>client_credentials</C>, enviado em toda emissão.</>],
             ["scope", <>Opcional. Lista separada por espaços. Sem ele, vale o conjunto concedido à credencial.</>],
           ]}
         />
-        <CodeBlock
-          title="Requisição"
-          code={`curl --request POST "$BASE_URL/oauth/token" \\
-  --user "$CLIENT_ID:$CLIENT_SECRET" \\
-  --header 'Content-Type: application/x-www-form-urlencoded' \\
-  --data-urlencode 'grant_type=client_credentials'`}
-        />
-        <p>Para pedir escopos explicitamente, acrescente:</p>
-        <CodeBlock
-          code={`--data-urlencode 'scope=balance:read statements:read pix:read pix:write webhooks:manage'`}
-        />
+        <RequestExample title="Requisição" request={requests.token} />
+        <p>Para pedir escopos explicitamente, envie também o parâmetro <C>scope</C>:</p>
+        <RequestExample title="Com escopos explícitos" request={requests.tokenWithScope} />
         <Sub>Resposta</Sub>
         <p>
           O campo a usar é <C>access_token</C>, válido por 1.800 segundos. Copie o valor para <C>ACCESS_TOKEN</C> e envie{" "}
@@ -180,10 +192,7 @@ export IDEMPOTENCY_KEY='<chave estável deste pagamento>'`}
 
       <Section id="bearer" title="Usar o token">
         <p>Todas as rotas /v1 recebem o token no header de autorização:</p>
-        <CodeBlock
-          code={`curl --request GET "$BASE_URL/v1/balance" \\
-  --header "Authorization: Bearer $ACCESS_TOKEN"`}
-        />
+        <RequestExample request={requests.balance} />
       </Section>
 
       <Section id="insomnia" title="Coleção Insomnia">

@@ -75,6 +75,9 @@ npm run docs:build      # gera docs-site/out/
 | `/pix/pagamento` | Intenção, confirmação (dinheiro real) e status |
 | `/webhooks` | Configuração, assinatura HMAC e deduplicação |
 | `/erros`, `/retries`, `/homologacao`, `/referencia` | Operação e referência |
+| `/ferramentas` | Assinatura HMAC, Idempotency-Key e período do extrato (no navegador) |
+| `/ia` | llms.txt, Markdown por página e regras para agentes de código |
+| `/llms.txt`, `/llms-full.txt`, `/md/*.md` | Documentação em Markdown para assistentes de IA |
 
 Publicação: o workflow da HostGator também gera a documentação e envia `docs-site/out/` (com
 `deploy/htaccess-docs`) para a pasta `docs/` dentro da raiz do site (`public_html/docs`).
@@ -89,7 +92,9 @@ Configuração única:
    (padrão: `docs/` dentro de `FTP_SERVER_DIR`) e `DOCS_SITE_URL` (padrão
    `https://docs.lottopag.com`). Em builds locais sem `NEXT_PUBLIC_DOCS_URL`, o portal bloqueia a indexação.
 
-Textos e rotas: páginas em `docs-site/src/app/**`, navegação e busca em `docs-site/src/content/nav.ts`.
+Textos e rotas: páginas em `docs-site/src/app/**`, navegação e busca em `docs-site/src/content/nav.ts`,
+requisições de exemplo em `docs-site/src/content/requests.ts`. A versão para IA fica em
+`docs-site/src/content/ai-docs.ts`: ao mudar uma página, atualize o Markdown correspondente.
 
 ## Onde configurar
 

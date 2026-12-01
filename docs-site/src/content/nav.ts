@@ -162,6 +162,30 @@ export const navGroups: NavGroup[] = [
     ],
   },
   {
+    label: "Ferramentas",
+    pages: [
+      {
+        href: "/ferramentas/",
+        title: "Ferramentas de teste",
+        description: "Assinatura HMAC do webhook, Idempotency-Key e período do extrato, calculados no navegador.",
+        topics: [
+          { anchor: "assinatura", label: "Calcular assinatura HMAC do webhook" },
+          { anchor: "idempotency-key", label: "Validar ou gerar Idempotency-Key" },
+          { anchor: "periodo", label: "Conferir período do extrato" },
+        ],
+      },
+      {
+        href: "/ia/",
+        title: "Integrar com IA",
+        description: "llms.txt, Markdown por página e regras para agentes de código (Claude Code, Cursor, Copilot).",
+        topics: [
+          { anchor: "arquivos", label: "llms.txt e llms-full.txt" },
+          { anchor: "regras", label: "AGENTS.md para agentes de código" },
+        ],
+      },
+    ],
+  },
+  {
     label: "Referência",
     pages: [
       {

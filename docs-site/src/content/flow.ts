@@ -22,4 +22,6 @@ export type SeqStep = {
   anchor?: string;
   /** Link para outra página (passo já documentado em outro fluxo) */
   href?: string;
+  /** Explicação exibida quando o fluxo é reproduzido passo a passo */
+  detail: string;
 };

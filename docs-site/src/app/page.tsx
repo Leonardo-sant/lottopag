@@ -1,7 +1,8 @@
 import Link from "next/link";
 import { ArrowRight } from "lucide-react";
 import { Callout } from "@docs/components/callout";
-import { CodeBlock } from "@docs/components/code-block";
+import { RequestExample } from "@docs/components/request-example";
+import { requests } from "@docs/content/requests";
 import { CopyButton } from "@docs/components/copy-button";
 import { DocPage } from "@docs/components/doc-page";
 import { MethodTag, RoutePath } from "@docs/components/method-tag";
@@ -132,27 +133,17 @@ export default function Home() {
       <Section id="primeira-chamada" title="Primeira chamada">
         <p>
           Com <C>client_id</C> e <C>client_secret</C> em mãos e o IP de saída liberado, estes três comandos confirmam que a
-          integração está de pé. Antes, defina as variáveis descritas em{" "}
-          <Link href="/autenticacao/#variaveis">Variáveis dos exemplos</Link>.
+          integração está de pé. Escolha curl, Node.js ou Python nas abas. Os exemplos leem as credenciais de variáveis
+          de ambiente (<Link href="/autenticacao/#variaveis">Variáveis dos exemplos</Link>) ou, se preferir, dos valores
+          que você informar em <strong className="font-semibold">Seus valores</strong>, no topo da página.
         </p>
-        <CodeBlock
-          title="1 · O gateway responde (público, sem token)"
-          code={`curl --request GET "$BASE_URL/health"`}
-        />
-        <CodeBlock
-          title="2 · Emitir o token de acesso"
-          code={`curl --request POST "$BASE_URL/oauth/token" \\
-  --user "$CLIENT_ID:$CLIENT_SECRET" \\
-  --header 'Content-Type: application/x-www-form-urlencoded' \\
-  --data-urlencode 'grant_type=client_credentials'`}
-        />
-        <CodeBlock
-          title="3 · Consultar o saldo com o token"
-          code={`curl --request GET "$BASE_URL/v1/balance" \\
-  --header "Authorization: Bearer $ACCESS_TOKEN"`}
-        />
+        <RequestExample title="1 · O gateway responde (público, sem token)" request={requests.health} />
+        <RequestExample title="2 · Emitir o token de acesso" request={requests.token} />
+        <RequestExample title="3 · Consultar o saldo com o token" request={requests.balance} />
         <p>
-          Copie o <C>access_token</C> da resposta do passo 2 para <C>ACCESS_TOKEN</C>. Ele vale 1.800 segundos (30 minutos).
+          Copie o <C>access_token</C> da resposta do passo 2 para <C>ACCESS_TOKEN</C>, ou cole em{" "}
+          <strong className="font-semibold">Seus valores</strong> para que todos os exemplos já venham preenchidos. Ele
+          vale 1.800 segundos (30 minutos).
           Se o passo 2 devolver <C>401 invalid_client</C>, confira a credencial e o IP de saída na{" "}
           <Link href="/autenticacao/#allowlist">allowlist</Link>.
         </p>

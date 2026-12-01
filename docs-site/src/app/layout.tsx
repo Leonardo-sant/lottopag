@@ -2,6 +2,8 @@ import type { Metadata, Viewport } from "next";
 import { Instrument_Sans, JetBrains_Mono } from "next/font/google";
 import { DocsHeader } from "@docs/components/docs-header";
 import { Sidebar } from "@docs/components/sidebar";
+import { DocsStoreProvider } from "@docs/components/docs-store";
+import { ValuesDrawer } from "@docs/components/values-drawer";
 import "./globals.css";
 
 const instrumentSans = Instrument_Sans({
@@ -50,7 +52,9 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
         >
           Pular para o conteúdo
         </a>
+        <DocsStoreProvider>
         <DocsHeader />
+        <ValuesDrawer />
         <div className="lg:grid lg:grid-cols-[272px_minmax(0,1fr)]">
           <aside className="sticky top-[calc(var(--header-h)+2px)] hidden self-start h-[calc(100dvh-var(--header-h)-2px)] overflow-y-auto border-r border-rule lg:block">
             <Sidebar />
@@ -59,6 +63,7 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
             {children}
           </main>
         </div>
+        </DocsStoreProvider>
       </body>
     </html>
   );

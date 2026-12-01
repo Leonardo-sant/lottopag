@@ -1,0 +1,467 @@
+/**
+ * Versão em Markdown da documentação, para assistentes de IA e agentes de código.
+ * Servida em /llms.txt, /llms-full.txt e /md/<página>.md, e copiada pelo botão "Copiar para IA".
+ * Mantenha em sincronia com as páginas: só fatos que a documentação afirma.
+ */
+
+import { docsMeta } from "./nav";
+
+export const docsUrl = "https://docs.lottopag.com";
+
+export type AiPage = { href: string; slug: string; title: string; summary: string; markdown: string };
+
+const B = docsMeta.baseUrl;
+
+export const aiPages: AiPage[] = [
+  {
+    href: "/",
+    slug: "visao-geral",
+    title: "Visão geral",
+    summary: "URL base, caminho da integração, mapa das 12 operações e segurança das credenciais.",
+    markdown: `# API Lottopag: visão geral
+
+API externa da Lottopag para a conta vinculada à credencial: saldo, extrato, chaves Pix, QR Codes, pagamentos Pix em duas etapas e notificações por webhook.
+
+- URL base: \`${B}\`
+- Corpos de requisição em JSON, exceto \`POST /oauth/token\`, que recebe \`application/x-www-form-urlencoded\`.
+- Rotas \`/v1\` exigem \`Authorization: Bearer <access_token>\`.
+- A API opera sobre a conta já vinculada à credencial. Abertura de conta, emissão de \`client_id\`/\`client_secret\`, escopos e allowlist de IP são definidos no credenciamento com a Lottopag.
+
+## Caminho da integração
+1. Configurar: credenciais e IP de saída autorizado.
+2. Autenticar: OAuth 2.0 \`client_credentials\`.
+3. Operar: consultas (saldo, extrato) e Pix (QR, pagamentos).
+4. Acompanhar: status da transferência e webhooks.
+
+## Mapa da API
+| Grupo | Operações |
+|---|---|
+| Conectividade e autenticação | \`GET /health\`, \`POST /oauth/token\` |
+| Conta | \`GET /v1/balance\`, \`GET /v1/statements\` |
+| Pix de recebimento | \`GET /v1/pix/keys\`, \`POST /v1/pix/qr-codes\` |
+| Pix de pagamento | \`POST /v1/pix/intents\`, \`POST /v1/pix/intents/{intent_id}/confirm\`, \`GET /v1/pix/transfers/{intent_id}\` |
+| Webhooks | \`GET\`, \`PUT\` e \`DELETE /v1/webhook\` |
+
+## Segurança
+- Guarde \`client_secret\`, \`access_token\` e \`signingSecret\` em um gerenciador de segredos; nunca no código, em logs ou tickets.
+- Peça só os escopos necessários: \`pix:write\` e \`webhooks:manage\` autorizam operações com efeito real.
+- \`POST /v1/pix/intents/{intent_id}/confirm\` envia dinheiro real. Só chame depois de revisar destinatário e valor.
+`,
+  },
+  {
+    href: "/autenticacao/",
+    slug: "autenticacao",
+    title: "Credenciais e token",
+    summary: "OAuth client_credentials, escopos, validade do token (1.800 s) e allowlist de IP.",
+    markdown: `# Credenciais e token
+
+OAuth 2.0 com grant \`client_credentials\`: autentica a integração, não um usuário final.
+
+## Antes de começar
+- Receba \`client_id\` e \`client_secret\` no credenciamento e confirme a conta vinculada.
+- Peça a inclusão do IP de saída na allowlist. IPv4 e IPv6 são liberados separadamente.
+- Confirme os escopos concedidos.
+- Para gerar QR Codes, a conta precisa de uma chave Pix aleatória.
+
+## GET /health
+Pública, sem query nem corpo. HTTP 200 indica que o gateway está ativo; não verifica o core bancário nem o provedor Pix.
+
+\`\`\`bash
+curl --request GET "${B}/health"
+\`\`\`
+
+## POST /oauth/token
+- Authorization: Basic, com \`client_id\` como usuário e \`client_secret\` como senha.
+- Content-Type: \`application/x-www-form-urlencoded\` (não envie JSON).
+- \`grant_type=client_credentials\` (enviado em toda emissão).
+- \`scope\` (opcional): lista separada por espaços. Sem ele, vale o conjunto concedido à credencial.
+
+\`\`\`bash
+curl --request POST "${B}/oauth/token" \\
+  --user "$CLIENT_ID:$CLIENT_SECRET" \\
+  --header 'Content-Type: application/x-www-form-urlencoded' \\
+  --data-urlencode 'grant_type=client_credentials'
+\`\`\`
+
+Resposta: o campo a usar é \`access_token\` (exemplo parcial: \`{"access_token": "<token>"}\`).
+Credencial incorreta ou IP fora da allowlist: \`401\` com erro \`invalid_client\`.
+
+## Escopos
+| Escopo | Autoriza |
+|---|---|
+| \`balance:read\` | Consultar o saldo |
+| \`statements:read\` | Consultar o extrato |
+| \`pix:read\` | Listar chaves Pix e consultar status de transferências |
+| \`pix:write\` | Criar QR Codes, preparar e confirmar pagamentos Pix |
+| \`webhooks:manage\` | Consultar, configurar, substituir e excluir o webhook |
+
+## Validade e renovação
+O token vale 1.800 segundos (30 minutos). Não há refresh token: repita \`POST /oauth/token\`. Controle a expiração no backend e renove de forma coordenada.
+
+## Allowlist de IP
+Vale para a emissão de token e para as chamadas autenticadas. \`401 invalid_client\` pode ser credencial incorreta ou IP não autorizado (considere NAT, proxy e IPv4/IPv6).
+
+## Usar o token
+\`\`\`bash
+curl --request GET "${B}/v1/balance" \\
+  --header "Authorization: Bearer $ACCESS_TOKEN"
+\`\`\`
+`,
+  },
+  {
+    href: "/conta/",
+    slug: "conta",
+    title: "Saldo e extrato",
+    summary: "GET /v1/balance e GET /v1/statements: período, limite de 31 dias e até 20 itens por consulta.",
+    markdown: `# Saldo e extrato
+
+As duas rotas respondem pela conta vinculada à credencial. Não há parâmetro de conta.
+
+## GET /v1/balance
+Escopo \`balance:read\`. Sem query nem corpo.
+
+\`\`\`bash
+curl --request GET "${B}/v1/balance" \\
+  --header "Authorization: Bearer $ACCESS_TOKEN"
+\`\`\`
+
+Campos: \`amount\` (valor do saldo) e \`currency\` (\`BRL\`). Não presuma que \`amount\` está em centavos; confirme a escala em homologação.
+
+## GET /v1/statements
+Escopo \`statements:read\`.
+- \`from\` (opcional): data inicial \`YYYY-MM-DD\`.
+- \`to\` (opcional): data final \`YYYY-MM-DD\`; não pode ser futura.
+- Intervalo máximo de 31 dias.
+- Sem datas: últimos 30 dias até hoje, fuso \`America/Sao_Paulo\`.
+
+\`\`\`bash
+curl --get "${B}/v1/statements" \\
+  --header "Authorization: Bearer $ACCESS_TOKEN" \\
+  --data-urlencode 'from=2026-11-01' \\
+  --data-urlencode 'to=2026-11-30'
+\`\`\`
+
+## Extrato truncado
+Cada consulta retorna até 20 itens. \`possiblyTruncated\` indica que o período pode ter mais lançamentos. Não há paginação, cursor nem \`limit\`: não envie \`page\` ou \`cursor\`. Dividir o período em janelas menores ajuda, mas não garante completude se uma janela passar de 20 itens.
+
+## Valide em homologação
+- Consulta sem datas, só com \`from\` e só com \`to\`.
+- Formato dos lançamentos, fuso das datas e onde vem \`possiblyTruncated\`.
+- Intervalo de exatamente 31 dias, intervalo maior e data final futura.
+- Como obter todos os movimentos de um dia com mais de 20 lançamentos.
+`,
+  },
+  {
+    href: "/pix/recebimento/",
+    slug: "pix-recebimento",
+    title: "Recebimento Pix",
+    summary: "Listar chaves e criar QR Codes estáticos e dinâmicos (não idempotente).",
+    markdown: `# Recebimento Pix
+
+A integração cria um QR Code e apresenta o código copia e cola ao pagador. O QR usa a primeira chave Pix aleatória da conta; não há campo para escolher outra chave.
+
+| Modalidade | Corpo | Resultado |
+|---|---|---|
+| Estático | \`{}\` | \`type\` \`STATIC\`, sem valor fixo |
+| Dinâmico | \`{"amount": 10.0}\` | \`type\` \`DYNAMIC\`, expira em 7.200 s (2 h) |
+
+## GET /v1/pix/keys
+Escopo \`pix:read\`. Lista as chaves da conta (não cria, altera nem exclui). Campos: \`type\`, \`key\`, \`createdAt\`.
+
+## POST /v1/pix/qr-codes (estático)
+Escopo \`pix:write\`. Corpo \`{}\`. Resposta: \`copyPaste\`, \`qrCodeId\`, \`type\` = \`STATIC\`. Cria um QR real no provedor.
+
+\`\`\`bash
+curl --request POST "${B}/v1/pix/qr-codes" \\
+  --header "Authorization: Bearer $ACCESS_TOKEN" \\
+  --header 'Content-Type: application/json' \\
+  --data-raw '{}'
+\`\`\`
+
+## POST /v1/pix/qr-codes (dinâmico)
+Escopo \`pix:write\`.
+- \`amount\`: número JSON positivo, no máximo duas casas decimais.
+- Expiração de 7.200 s, não configurável.
+- Não idempotente; não há \`Idempotency-Key\` nesta rota.
+- Envie apenas \`amount\`: \`expiresIn\`, \`pixKey\`, \`description\` e \`payer\` não fazem parte do contrato.
+
+Resposta: \`copyPaste\` (código para o pagador), \`qrCodeId\`, \`type\` = \`DYNAMIC\`.
+
+## Criação não idempotente
+Em timeout, o QR pode já ter sido criado. Não repita às cegas; registre a operação e trate com a Lottopag.
+
+## Conciliar
+Criar o QR não comprova pagamento. Combine com a Lottopag o processo de confirmação de crédito recebido. \`pix.transfer.status_changed\` e \`GET /v1/pix/transfers/{intent_id}\` são do fluxo de pagamento enviado, não de recebimento.
+`,
+  },
+  {
+    href: "/pix/pagamento/",
+    slug: "pix-pagamento",
+    title: "Pagamento Pix",
+    summary: "Preparar intenção, revisar, confirmar com Idempotency-Key (dinheiro real) e consultar status.",
+    markdown: `# Pagamento Pix
+
+Duas etapas: preparar a intenção (não envia dinheiro) e confirmar (efetiva a transferência). Depois, acompanhe por consulta e webhook.
+
+| Fase | Estado | O que fazer |
+|---|---|---|
+| Intenção preparada | \`READY\`, com \`recipient\` e \`expiresAt\` | Validar destinatário, valor e validade |
+| Confirmação aceita | HTTP \`202\` com \`PROCESSING\` | Continuar acompanhando; não está concluído |
+| Em andamento | \`PROCESSING\` | Consultar a transferência e receber o webhook |
+| Finalizado | \`COMPLETED\` ou \`REJECTED\` | Registrar e conciliar |
+
+O \`id\` da preparação é o \`intent_id\`, usado na confirmação e na consulta.
+
+## POST /v1/pix/intents (por chave Pix)
+Escopo \`pix:write\`. Cria a intenção; não envia dinheiro.
+
+\`\`\`json
+{ "amount": 2.0, "key": "<chave Pix verificada>", "keyType": "EMAIL" }
+\`\`\`
+
+\`keyType\` é opcional. Resposta: \`id\`, \`amount\`, \`currency\`, \`expiresAt\`, \`status\` = \`READY\`, \`recipient\`.
+
+## POST /v1/pix/intents (por copia e cola)
+\`\`\`json
+{ "amount": 2.0, "copyPaste": "<codigo Pix completo>" }
+\`\`\`
+Não envie \`key\`/\`keyType\` junto com \`copyPaste\`. Revise o valor retornado.
+
+## Revisar antes de confirmar
+- Compare \`recipient\` com quem deveria receber.
+- Confira \`amount\` e \`currency\`.
+- Confirme que \`expiresAt\` não passou.
+- \`READY\` não é autorização para pagar.
+
+## POST /v1/pix/intents/{intent_id}/confirm (ENVIA DINHEIRO REAL)
+Escopo \`pix:write\`.
+- \`intent_id\` no caminho.
+- Header \`Idempotency-Key\` obrigatório: 1 a 128 caracteres entre letras, dígitos, \`_\`, \`.\`, \`:\` e \`-\`.
+- Sem corpo.
+
+\`\`\`bash
+curl --request POST "${B}/v1/pix/intents/$INTENT_ID/confirm" \\
+  --header "Authorization: Bearer $ACCESS_TOKEN" \\
+  --header "Idempotency-Key: $IDEMPOTENCY_KEY"
+\`\`\`
+
+Resposta: HTTP \`202\` com \`status\` \`PROCESSING\` (não final).
+Timeout ou resposta perdida: consulte a transferência. Se repetir, use o mesmo \`intent_id\` e a mesma \`Idempotency-Key\`. Nunca prepare outra intenção para substituir um resultado desconhecido (risco de pagamento duplicado).
+
+## Idempotency-Key
+Uma chave por pagamento, estável em todas as repetições da mesma confirmação. Nunca reutilize a chave de outro pagamento.
+
+## GET /v1/pix/transfers/{intent_id}
+Escopo \`pix:read\`. Para intenções já confirmadas. Campos: \`id\`, \`amount\`, \`currency\`, \`status\` (\`PROCESSING\` não final; \`COMPLETED\`/\`REJECTED\` terminais), \`providerTransactionId\` (quando disponível).
+
+## Conciliação
+- Persista \`intent_id\`, chave de idempotência, valor e último estado.
+- \`PROCESSING\`: mantenha pendente.
+- \`COMPLETED\`/\`REJECTED\`: registre o desfecho e o \`providerTransactionId\`.
+- Não presuma ordem dos webhooks; em dúvida, consulte o estado atual.
+- Não converta tempo decorrido em \`REJECTED\`.
+`,
+  },
+  {
+    href: "/webhooks/",
+    slug: "webhooks",
+    title: "Webhooks",
+    summary: "Configurar o webhook, verificar HMAC-SHA256 e deduplicar por X-Webhook-Id.",
+    markdown: `# Webhooks
+
+\`GET\`, \`PUT\` e \`DELETE /v1/webhook\` são chamadas da sua integração para a Lottopag (Bearer, escopo \`webhooks:manage\`). A notificação vem no sentido oposto, assinada com o \`signingSecret\`.
+
+- Evento: \`pix.transfer.status_changed\`.
+- Entregas com falha: até oito tentativas.
+- As rotas agem sobre a configuração ativa; não há várias assinaturas.
+
+## GET /v1/webhook
+Retorna a configuração atual. Não conte com esta consulta para recuperar o \`signingSecret\`: ele é exibido uma única vez, no PUT.
+
+## PUT /v1/webhook
+\`\`\`json
+{ "url": "https://<seu-dominio>/webhooks/lpag" }
+\`\`\`
+A resposta traz o \`signingSecret\`, exibido uma única vez: guarde em um gerenciador de segredos. Reconfigurar encerra as entregas pendentes da configuração anterior.
+
+## Verificar a assinatura
+Headers: \`X-Webhook-Timestamp\` (Unix, segundos), \`X-Webhook-Id\`, \`X-Webhook-Signature\` (\`sha256=\` + HMAC hexadecimal).
+
+\`\`\`
+mensagem   = X-Webhook-Timestamp + "." + X-Webhook-Id + "." + raw_request_body
+chave      = signingSecret em UTF-8 (não decodificar como hex)
+algoritmo  = HMAC-SHA256
+assinatura = "sha256=" + digest hexadecimal
+\`\`\`
+
+Use os bytes originais do corpo. Não faça parse e re-serialização antes de verificar.
+
+\`\`\`js
+import { createHmac, timingSafeEqual } from 'node:crypto';
+
+function verifySignature(rawBody, timestamp, webhookId, signature, secret) {
+  if (!Buffer.isBuffer(rawBody) || !timestamp || !webhookId) return false;
+  if (!/^sha256=[0-9a-fA-F]{64}$/.test(signature || '')) return false;
+  const message = Buffer.concat([Buffer.from(timestamp + '.' + webhookId + '.', 'utf8'), rawBody]);
+  const expected = createHmac('sha256', Buffer.from(secret, 'utf8')).update(message).digest();
+  const received = Buffer.from(signature.slice(7), 'hex');
+  return received.length === expected.length && timingSafeEqual(received, expected);
+}
+\`\`\`
+
+## Aceitar e deduplicar
+1. Capture o corpo bruto e valide a assinatura antes de interpretar o JSON.
+2. Valide o timestamp com a tolerância de replay combinada com a Lottopag.
+3. Grave o \`X-Webhook-Id\` com restrição de unicidade.
+4. Aceite de forma durável e responda \`2xx\`; duplicata já aceita recebe \`2xx\` sem repetir efeitos.
+5. Processe de forma idempotente. Use \`GET /v1/pix/transfers/{intent_id}\` como rede de segurança.
+
+## DELETE /v1/webhook
+Exclui a configuração ativa e encerra entregas pendentes. Sucesso: HTTP \`204\`, sem corpo.
+`,
+  },
+  {
+    href: "/erros/",
+    slug: "erros",
+    title: "Respostas e erros",
+    summary: "Sinais de resposta conhecidos e o que registrar para suporte.",
+    markdown: `# Respostas e erros
+
+| Sinal | Significado e ação |
+|---|---|
+| \`GET /health\` 200 | Gateway ativo; não comprova core nem provedor |
+| \`/oauth/token\` 401 \`invalid_client\` | Conferir credencial e allowlist de IP (IPv4/IPv6) |
+| Confirmação 202 \`PROCESSING\` | Não final; acompanhar, não criar outro pagamento |
+| Transferência | \`PROCESSING\` em andamento; \`COMPLETED\`/\`REJECTED\` terminais |
+| \`DELETE /v1/webhook\` 204 | Exclusão concluída, sem corpo |
+| Seu receptor 2xx | Evento aceito; deduplicar por \`X-Webhook-Id\` |
+
+Não assuma 403 para falta de escopo, 422 para parâmetro inválido, 404 para transferência ausente nem corpo \`{"detail": ...}\`. Confirme status e corpo reais em homologação.
+
+Para suporte, registre: horário com fuso, método e caminho, status HTTP, \`intent_id\` e \`Idempotency-Key\`, \`providerTransactionId\`. Nunca envie segredos, o header \`Authorization\` ou dados bancários e pessoais em tickets.
+`,
+  },
+  {
+    href: "/retries/",
+    slug: "retries",
+    title: "Retries e resultados incertos",
+    summary: "O que repetir com backoff e o que precisa de reconciliação antes.",
+    markdown: `# Retries e resultados incertos
+
+| Situação | Tratamento |
+|---|---|
+| GET falha por rede | Repetir com backoff e limite |
+| Emissão de token falha | Verificar credencial, IP de saída e relógio |
+| Criação de QR dá timeout | Não repetir às cegas (não idempotente); conciliar com a Lottopag |
+| Preparação de intenção dá timeout | Não tem idempotência garantida e não envia dinheiro |
+| Confirmação dá timeout | Consultar a transferência; se repetir, mesmo \`intent_id\` e \`Idempotency-Key\` |
+| Status continua \`PROCESSING\` | Manter pendente; não converter em \`REJECTED\` |
+| Webhook repetido | Responder 2xx sem reaplicar o efeito |
+| PUT/DELETE do webhook | Conciliar o período: entregas pendentes são encerradas |
+
+Uma confirmação sem resposta pode ter movimentado recursos. Não prepare e confirme outra intenção para resolver: pode gerar dois pagamentos.
+
+Persistência sugerida por pagamento: referência interna, \`intent_id\`, \`amount\`/\`currency\`, \`idempotency_key\`, último status, \`providerTransactionId\`. Para callbacks: \`X-Webhook-Id\` e resultado da aceitação.
+`,
+  },
+  {
+    href: "/homologacao/",
+    slug: "homologacao",
+    title: "Roteiros de homologação",
+    summary: "Sequências de chamadas por objetivo e matriz mínima de testes.",
+    markdown: `# Roteiros de homologação
+
+| Objetivo | Sequência | Concluído quando |
+|---|---|---|
+| Consulta financeira | /health → /oauth/token → /v1/balance → /v1/statements | Token válido, respostas interpretadas, truncamento considerado |
+| Preparar recebimento | /oauth/token → /v1/pix/keys → /v1/pix/qr-codes | QR criado e apresentado; crédito confirmado pela conciliação combinada |
+| Pagamento por chave | /oauth/token → /v1/pix/intents → revisão → /confirm → /transfers/{id} | Desfecho terminal confirmado e conciliado |
+| Pagamento por copia e cola | Mesmo fluxo, com copyPaste | Revisão considera os dados resolvidos do código |
+| Receber notificações | endpoint → PUT /v1/webhook → signingSecret → validar e deduplicar | Aceite durável, HMAC confere, duplicatas sem efeito |
+
+## Matriz mínima
+- Autenticação: token válido, credencial inválida, IP fora da allowlist, IPv4 vs IPv6.
+- Saldo e extrato: schema real, datas de fronteira, possiblyTruncated.
+- Recebimento: QR estático, QR dinâmico, timeout sem repetição às cegas.
+- Preparação: por chave, por copia e cola, revisão de recipient e expiresAt.
+- Confirmação: chave de idempotência estável, PROCESSING, resultado terminal.
+- Webhooks: callback válido, assinatura incorreta, corpo alterado, duplicata, falha temporária de aceitação.
+`,
+  },
+  {
+    href: "/referencia/",
+    slug: "referencia",
+    title: "Todas as rotas",
+    summary: "As 12 operações com método, escopo e efeito.",
+    markdown: `# Todas as rotas
+
+| Método | Caminho | Escopo | Efeito |
+|---|---|---|---|
+| GET | /health | público | Leitura |
+| POST | /oauth/token | HTTP Basic | Emite token |
+| GET | /v1/balance | balance:read | Leitura |
+| GET | /v1/statements | statements:read | Leitura |
+| GET | /v1/pix/keys | pix:read | Leitura |
+| POST | /v1/pix/qr-codes | pix:write | Cria QR |
+| POST | /v1/pix/intents | pix:write | Prepara, sem enviar dinheiro |
+| POST | /v1/pix/intents/{intent_id}/confirm | pix:write | Envia dinheiro real |
+| GET | /v1/pix/transfers/{intent_id} | pix:read | Leitura |
+| GET | /v1/webhook | webhooks:manage | Leitura |
+| PUT | /v1/webhook | webhooks:manage | Altera entregas |
+| DELETE | /v1/webhook | webhooks:manage | Altera entregas |
+
+Evento: \`pix.transfer.status_changed\`, enviado ao endpoint configurado, assinado com HMAC-SHA256.
+`,
+  },
+];
+
+export function aiPageFor(href: string) {
+  return aiPages.find((page) => page.href === href) ?? null;
+}
+
+export function mdUrl(page: AiPage) {
+  return `${docsUrl}/md/${page.slug}.md`;
+}
+
+export const llmsTxt = `# API Lottopag
+
+> Documentação da API externa da Lottopag: OAuth client_credentials, saldo, extrato, QR Codes Pix, pagamentos Pix em duas etapas (preparar e confirmar) e webhooks assinados com HMAC-SHA256. URL base: ${B}
+
+Regras críticas: POST /v1/pix/intents/{intent_id}/confirm envia dinheiro real e só deve ser chamado depois de revisão; use uma Idempotency-Key estável por pagamento; valide a assinatura do webhook sobre o corpo bruto.
+
+## Documentação
+${aiPages.map((page) => `- [${page.title}](${mdUrl(page)}): ${page.summary}`).join("\n")}
+
+## Opcional
+- [Documentação completa em um arquivo](${docsUrl}/llms-full.txt)
+- [Regras para agentes de código](${docsUrl}/ia/)
+`;
+
+export const llmsFullTxt = `# API Lottopag: documentação completa
+
+Fonte: ${docsUrl} · versão ${docsMeta.version} · atualizada em ${docsMeta.updated}
+
+${aiPages.map((page) => page.markdown.trim()).join("\n\n---\n\n")}
+`;
+
+export const agentRules = `# API Lottopag
+
+Documentação: ${docsUrl}/llms-full.txt (leia antes de escrever código desta integração).
+
+## Contexto
+- URL base: ${B}
+- Auth: POST /oauth/token com HTTP Basic (client_id:client_secret), form-urlencoded, grant_type=client_credentials. Token Bearer válido por 1.800 s, sem refresh token.
+- Credenciais vêm de variáveis de ambiente (CLIENT_ID, CLIENT_SECRET). Nunca escreva segredos no código, em logs ou em testes.
+
+## Regras obrigatórias
+- Nunca chame POST /v1/pix/intents/{intent_id}/confirm sem uma etapa explícita de aprovação: ele envia dinheiro real.
+- Gere uma Idempotency-Key por pagamento (1 a 128 caracteres: letras, dígitos, _ . : -) e reutilize a mesma em toda repetição da confirmação.
+- Em timeout da confirmação, consulte GET /v1/pix/transfers/{intent_id} antes de qualquer nova tentativa. Nunca crie outra intenção para substituir um resultado incerto.
+- PROCESSING não é final; só COMPLETED e REJECTED encerram o pagamento.
+- Não repita POST /v1/pix/qr-codes às cegas: a criação não é idempotente.
+- No webhook, valide HMAC-SHA256 sobre timestamp + "." + id + "." + corpo bruto, antes de qualquer JSON.parse; deduplique por X-Webhook-Id e responda 2xx.
+- Extrato: no máximo 31 dias por consulta, até 20 itens; trate possiblyTruncated. Não envie page, cursor nem limit.
+- QR: envie só amount (ou {} no estático); não acrescente expiresIn, pixKey, description ou payer.
+- Intenção de pagamento: use key/keyType ou copyPaste, nunca os dois na mesma requisição.
+- Não invente campos, status HTTP ou formatos de erro que a documentação não descreve; trate respostas inesperadas como incertas.
+`;

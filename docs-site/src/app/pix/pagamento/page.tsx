@@ -5,6 +5,9 @@ import { CodeBlock } from "@docs/components/code-block";
 import { DocPage } from "@docs/components/doc-page";
 import { DocTable } from "@docs/components/doc-table";
 import { Endpoint } from "@docs/components/endpoint";
+import { RequestExample } from "@docs/components/request-example";
+import { IdempotencyTool } from "@docs/components/tools";
+import { requests } from "@docs/content/requests";
 import { C, List, Section, Sub } from "@docs/components/section";
 import type { SeqStep } from "@docs/content/flow";
 
@@ -14,14 +17,30 @@ export const metadata: Metadata = {
 };
 
 const steps: SeqStep[] = [
-  { from: "app", to: "api", kind: "request", method: "POST", label: "/v1/pix/intents", note: "chave Pix ou copia e cola", anchor: "preparar-chave" },
-  { from: "api", to: "app", kind: "response", label: "READY · recipient · expiresAt", note: "nenhum dinheiro enviado", anchor: "preparar-copia-e-cola" },
-  { from: "app", to: "app", kind: "action", label: "Revisar destinatário, valor e expiresAt", anchor: "revisar" },
-  { from: "app", to: "api", kind: "request", method: "POST", label: "/v1/pix/intents/{id}/confirm", note: "Idempotency-Key", anchor: "confirmar" },
-  { from: "api", to: "app", kind: "response", label: "202 · PROCESSING", note: "resultado não final", anchor: "confirmar" },
-  { from: "api", to: "hook", kind: "request", label: "pix.transfer.status_changed", note: "notificação assinada", href: "/webhooks/#assinatura" },
-  { from: "app", to: "api", kind: "request", method: "GET", label: "/v1/pix/transfers/{id}", note: "pix:read", anchor: "status" },
-  { from: "api", to: "app", kind: "response", label: "COMPLETED ou REJECTED", note: "estado terminal", anchor: "status" },
+  { from: "app", to: "api", kind: "request", method: "POST", label: "/v1/pix/intents", note: "chave Pix ou copia e cola", anchor: "preparar-chave",
+    detail: "Sua aplicação prepara a intenção com o valor e o destino: chave Pix (key e keyType) ou código copia e cola. Nenhum dinheiro sai nesta etapa.",
+  },
+  { from: "api", to: "app", kind: "response", label: "READY · recipient · expiresAt", note: "nenhum dinheiro enviado", anchor: "preparar-copia-e-cola",
+    detail: "A API devolve o id da intenção (o intent_id), status READY, recipient e expiresAt para revisão.",
+  },
+  { from: "app", to: "app", kind: "action", label: "Revisar destinatário, valor e expiresAt", anchor: "revisar",
+    detail: "Antes de confirmar, confira quem recebe, o valor e se expiresAt ainda não passou. READY não é autorização para pagar.",
+  },
+  { from: "app", to: "api", kind: "request", method: "POST", label: "/v1/pix/intents/{id}/confirm", note: "Idempotency-Key", anchor: "confirmar",
+    detail: "A confirmação efetiva a transferência. Vai com o intent_id no caminho e uma Idempotency-Key estável para este pagamento.",
+  },
+  { from: "api", to: "app", kind: "response", label: "202 · PROCESSING", note: "resultado não final", anchor: "confirmar",
+    detail: "A API aceita com HTTP 202 e status PROCESSING, um resultado não final. Se a resposta se perder, consulte antes de repetir.",
+  },
+  { from: "api", to: "hook", kind: "request", label: "pix.transfer.status_changed", note: "notificação assinada", href: "/webhooks/#assinatura",
+    detail: "Quando o status muda, a API notifica o seu webhook com o evento pix.transfer.status_changed, assinado com HMAC-SHA256.",
+  },
+  { from: "app", to: "api", kind: "request", method: "GET", label: "/v1/pix/transfers/{id}", note: "pix:read", anchor: "status",
+    detail: "A consulta pelo mesmo intent_id mostra o estado atual. Use quando a notificação atrasar ou o resultado estiver incerto.",
+  },
+  { from: "api", to: "app", kind: "response", label: "COMPLETED ou REJECTED", note: "estado terminal", anchor: "status",
+    detail: "COMPLETED e REJECTED são terminais. Registre o desfecho e o providerTransactionId, quando houver, e concilie.",
+  },
 ];
 
 export default function Pagamento() {
@@ -95,13 +114,7 @@ export default function Pagamento() {
             ["keyType", <>Opcional. Tipo da chave, por exemplo <C>EMAIL</C>.</>],
           ]}
         />
-        <CodeBlock
-          title="Requisição"
-          code={`curl --request POST "$BASE_URL/v1/pix/intents" \\
-  --header "Authorization: Bearer $ACCESS_TOKEN" \\
-  --header 'Content-Type: application/json' \\
-  --data-raw '{"amount":2.0,"key":"<chave Pix verificada>","keyType":"EMAIL"}'`}
-        />
+        <RequestExample title="Requisição" request={requests.intentKey} />
         <Sub>Resposta</Sub>
         <p>
           Traz <C>id</C>, <C>amount</C>, <C>currency</C>, <C>expiresAt</C>, <C>status</C> igual a <C>READY</C> e{" "}
@@ -141,13 +154,7 @@ export default function Pagamento() {
             ["key / keyType", <>Não envie junto com <C>copyPaste</C>.</>],
           ]}
         />
-        <CodeBlock
-          title="Requisição"
-          code={`curl --request POST "$BASE_URL/v1/pix/intents" \\
-  --header "Authorization: Bearer $ACCESS_TOKEN" \\
-  --header 'Content-Type: application/json' \\
-  --data-raw '{"amount":2.0,"copyPaste":"<codigo Pix completo e verificado>"}'`}
-        />
+        <RequestExample title="Requisição" request={requests.intentCopyPaste} />
         <Callout tone="warning" title="Uma forma de destino por requisição">
           <p>
             Escolha chave Pix ou copia e cola. Não envie <C>key</C>, <C>keyType</C> e <C>copyPaste</C> juntos para tentar um
@@ -191,14 +198,7 @@ export default function Pagamento() {
             ["Corpo", <>Nenhum. Não é necessário repetir <C>amount</C> ou <C>recipient</C>.</>],
           ]}
         />
-        <CodeBlock
-          title="Requisição · envia dinheiro real"
-          code={`# Execute somente depois da revisão e autorização do pagamento.
-curl --request POST \\
-  "$BASE_URL/v1/pix/intents/$INTENT_ID/confirm" \\
-  --header "Authorization: Bearer $ACCESS_TOKEN" \\
-  --header "Idempotency-Key: $IDEMPOTENCY_KEY"`}
-        />
+        <RequestExample title="Requisição · envia dinheiro real" request={requests.confirm} />
         <Sub>Resposta assíncrona</Sub>
         <p>
           A confirmação aceita responde HTTP <C>202</C> com <C>status</C> <C>PROCESSING</C>, um resultado não final. Siga
@@ -231,6 +231,7 @@ curl --request POST \\
           Antes de automatizar repetições, alinhe com a Lottopag o tempo de retenção das chaves e a resposta em caso de
           conflito.
         </p>
+        <IdempotencyTool />
       </Section>
 
       <Endpoint
@@ -243,10 +244,7 @@ curl --request POST \\
         effect="read"
       >
         <p>Use o UUID da intenção que já foi confirmada.</p>
-        <CodeBlock
-          code={`curl --request GET "$BASE_URL/v1/pix/transfers/$INTENT_ID" \\
-  --header "Authorization: Bearer $ACCESS_TOKEN"`}
-        />
+        <RequestExample request={requests.transfer} />
         <Sub>Campos da resposta</Sub>
         <DocTable
           columns={["Campo", "Interpretação"]}

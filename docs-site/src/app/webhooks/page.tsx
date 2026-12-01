@@ -5,6 +5,9 @@ import { CodeBlock } from "@docs/components/code-block";
 import { DocPage } from "@docs/components/doc-page";
 import { DocTable } from "@docs/components/doc-table";
 import { Endpoint } from "@docs/components/endpoint";
+import { RequestExample } from "@docs/components/request-example";
+import { SignatureTool } from "@docs/components/tools";
+import { requests } from "@docs/content/requests";
 import { C, List, Section, Sub } from "@docs/components/section";
 import type { SeqStep } from "@docs/content/flow";
 
@@ -14,13 +17,27 @@ export const metadata: Metadata = {
 };
 
 const steps: SeqStep[] = [
-  { from: "hook", to: "hook", kind: "action", label: "Publicar endpoint HTTPS", anchor: "sentidos" },
-  { from: "app", to: "api", kind: "request", method: "PUT", label: "/v1/webhook", note: "{ url }", anchor: "configurar" },
-  { from: "api", to: "app", kind: "response", label: "signingSecret", note: "exibido uma única vez", anchor: "configurar" },
-  { from: "api", to: "hook", kind: "request", label: "pix.transfer.status_changed", note: "X-Webhook-Timestamp · Id · Signature", anchor: "assinatura" },
-  { from: "hook", to: "hook", kind: "action", label: "Validar HMAC e deduplicar", anchor: "receber" },
-  { from: "hook", to: "api", kind: "response", label: "2xx", note: "aceito de forma durável", anchor: "receber" },
-  { from: "app", to: "api", kind: "request", method: "DELETE", label: "/v1/webhook", note: "encerra entregas pendentes", anchor: "excluir" },
+  { from: "hook", to: "hook", kind: "action", label: "Publicar endpoint HTTPS", anchor: "sentidos",
+    detail: "Antes de tudo, publique um endpoint HTTPS sob o seu controle, pronto para receber e validar notificações.",
+  },
+  { from: "app", to: "api", kind: "request", method: "PUT", label: "/v1/webhook", note: "{ url }", anchor: "configurar",
+    detail: "Sua aplicação registra a URL com PUT /v1/webhook. Reconfigurar encerra as entregas pendentes da configuração anterior.",
+  },
+  { from: "api", to: "app", kind: "response", label: "signingSecret", note: "exibido uma única vez", anchor: "configurar",
+    detail: "A resposta traz o signingSecret, exibido uma única vez. Guarde-o em um gerenciador de segredos.",
+  },
+  { from: "api", to: "hook", kind: "request", label: "pix.transfer.status_changed", note: "X-Webhook-Timestamp · Id · Signature", anchor: "assinatura",
+    detail: "A cada mudança de status de uma transferência Pix, a API envia o evento com os headers de timestamp, id e assinatura.",
+  },
+  { from: "hook", to: "hook", kind: "action", label: "Validar HMAC e deduplicar", anchor: "receber",
+    detail: "O receptor valida o HMAC sobre timestamp.id.corpo_bruto e grava o X-Webhook-Id para não processar a mesma entrega duas vezes.",
+  },
+  { from: "hook", to: "api", kind: "response", label: "2xx", note: "aceito de forma durável", anchor: "receber",
+    detail: "Aceita de forma durável, o receptor responde 2xx. Entregas com falha são tentadas até oito vezes.",
+  },
+  { from: "app", to: "api", kind: "request", method: "DELETE", label: "/v1/webhook", note: "encerra entregas pendentes", anchor: "excluir",
+    detail: "DELETE /v1/webhook exclui a configuração ativa, encerra as entregas pendentes e responde 204, sem corpo.",
+  },
 ];
 
 export default function Webhooks() {
@@ -65,12 +82,9 @@ export default function Webhooks() {
 
       <Endpoint id="consultar" method="GET" path="/v1/webhook" title="Consultar a configuração" auth="Bearer" scope="webhooks:manage" effect="read">
         <p>Retorna a configuração atual. Sem parâmetros e sem corpo.</p>
-        <CodeBlock
-          code={`curl --request GET "$BASE_URL/v1/webhook" \\
-  --header "Authorization: Bearer $ACCESS_TOKEN"`}
-        />
+        <RequestExample request={requests.webhookGet} />
         <p className="text-[0.9375rem] !text-ink-muted">
-          O <C>signingSecret</C> não volta nesta consulta: ele é exibido uma única vez, na configuração.
+          Não conte com esta consulta para recuperar o <C>signingSecret</C>: ele é exibido uma única vez, na configuração.
         </p>
       </Endpoint>
 
@@ -93,13 +107,7 @@ export default function Webhooks() {
         <p>
           Substitua o domínio de exemplo por um endereço HTTPS sob controle da sua integração.
         </p>
-        <CodeBlock
-          title="Requisição"
-          code={`curl --request PUT "$BASE_URL/v1/webhook" \\
-  --header "Authorization: Bearer $ACCESS_TOKEN" \\
-  --header 'Content-Type: application/json' \\
-  --data-raw '{"url":"https://<seu-dominio>/webhooks/lpag"}'`}
-        />
+        <RequestExample title="Requisição" request={requests.webhookPut} />
         <Sub>Resposta e segredo</Sub>
         <p>
           A resposta traz o <C>signingSecret</C>, <strong className="font-semibold">exibido uma única vez</strong>. Guarde o
@@ -166,6 +174,7 @@ function verifySignature(rawBody, timestamp, webhookId, signature, secret) {
           O exemplo cobre só a verificação criptográfica. Captura do corpo bruto, validação do timestamp, limite de tamanho e
           persistência ficam a cargo do framework do seu receptor.
         </p>
+        <SignatureTool />
       </Section>
 
       <Section id="receber" title="Aceitar e deduplicar">
@@ -197,10 +206,7 @@ function verifySignature(rawBody, timestamp, webhookId, signature, secret) {
         effect="changes"
       >
         <p>Exclui a configuração ativa e encerra as entregas pendentes associadas a ela. Sem corpo.</p>
-        <CodeBlock
-          code={`curl --request DELETE "$BASE_URL/v1/webhook" \\
-  --header "Authorization: Bearer $ACCESS_TOKEN"`}
-        />
+        <RequestExample request={requests.webhookDelete} />
         <p>
           Sucesso é HTTP <C>204</C>, sem corpo: não tente ler JSON da resposta.
         </p>

@@ -3,7 +3,7 @@
  * Cobre apenas o que os exemplos da documentação usam: shell (curl), JSON e JavaScript.
  */
 
-export type Lang = "bash" | "json" | "js" | "text";
+export type Lang = "bash" | "json" | "js" | "python" | "markdown" | "text";
 
 export type Token = { type: string; value: string };
 
@@ -19,6 +19,14 @@ const patterns: Record<Exclude<Lang, "text">, { re: RegExp; types: string[] }> =
   js: {
     re: /(\/\/.*$)|('(?:[^'\\]|\\.)*'|"(?:[^"\\]|\\.)*"|`(?:[^`\\]|\\.)*`)|(\/\^[^\n]*?\$\/)|\b(import|from|function|return|const|if|new|true|false)\b|(\b\d+\b)/gm,
     types: ["comment", "string", "string", "keyword", "number"],
+  },
+  python: {
+    re: /(#.*$)|(f?"(?:[^"\\]|\\.)*"|f?'(?:[^'\\]|\\.)*')|\b(import|from|def|return|if|not|and|or|True|False|None|print|with|as)\b|(\b\d+(?:\.\d+)?\b)/gm,
+    types: ["comment", "string", "keyword", "number"],
+  },
+  markdown: {
+    re: /(^#{1,6} .*$)|(`[^`\n]+`)|(^\s*[-*] )|(\*\*[^*\n]+\*\*)/gm,
+    types: ["keyword", "string", "flag", "key"],
   },
 };
 

@@ -2,7 +2,8 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { ArrowUpRight, Menu, Search, X } from "lucide-react";
+import { ArrowUpRight, Menu, Search, SlidersHorizontal, X } from "lucide-react";
+import { useDocsStore } from "./docs-store";
 import { useEffect, useId, useRef, useState } from "react";
 import { docsMeta } from "@docs/content/nav";
 import { BrandMark } from "./brand-mark";
@@ -17,6 +18,8 @@ export function DocsHeader() {
   const menuOpen = menuOn === pathname;
   const panelId = useId();
   const toggleRef = useRef<HTMLButtonElement>(null);
+  const { values, setValuesOpen } = useDocsStore();
+  const filled = Object.entries(values).filter(([name, value]) => name !== "BASE_URL" && value?.trim()).length;
 
   useEffect(() => {
     function onKey(event: KeyboardEvent) {
@@ -68,9 +71,23 @@ export function DocsHeader() {
           <kbd className="ml-auto hidden rounded border border-white/15 px-1.5 font-sans text-[0.6875rem] text-mist md:inline">Ctrl K</kbd>
         </button>
 
+        <button
+          type="button"
+          onClick={() => setValuesOpen(true)}
+          className="inline-flex h-9 items-center gap-2 rounded-lg px-2.5 text-[0.875rem] text-mist ring-1 ring-inset ring-white/12 transition-colors hover:bg-white/[0.07] hover:text-white md:ml-auto"
+        >
+          <SlidersHorizontal aria-hidden className="size-4" strokeWidth={2} />
+          <span className="max-md:sr-only">Seus valores</span>
+          {filled > 0 && (
+            <span className="tabular inline-flex h-[18px] min-w-[18px] items-center justify-center rounded-full bg-brand px-1 text-[0.6875rem] font-semibold text-coal-950">
+              {filled}
+            </span>
+          )}
+        </button>
+
         <a
           href={docsMeta.siteUrl}
-          className="hidden items-center gap-1 text-[0.875rem] text-mist transition-colors hover:text-white md:ml-auto md:inline-flex"
+          className="hidden items-center gap-1 text-[0.875rem] text-mist transition-colors hover:text-white md:inline-flex"
         >
           lottopag.com
           <ArrowUpRight aria-hidden className="size-3.5" strokeWidth={2} />

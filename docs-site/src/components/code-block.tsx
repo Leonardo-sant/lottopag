@@ -5,6 +5,8 @@ const defaultCaption: Record<Lang, string> = {
   bash: "Terminal",
   json: "JSON",
   js: "JavaScript",
+  python: "Python",
+  markdown: "Markdown",
   text: "Texto",
 };
 
@@ -30,7 +32,7 @@ export function CodeBlock({
         <span className="text-xs font-medium text-mist">{caption}</span>
         <CopyButton text={source} label={`Copiar: ${caption}`} />
       </figcaption>
-      <pre className="code-scroll overflow-x-auto px-4 py-4 text-[0.8125rem] leading-[1.7]">
+      <pre className={`code-scroll overflow-x-auto px-4 py-4 text-[0.8125rem] leading-[1.7] ${lang === "markdown" ? "whitespace-pre-wrap" : ""}`}>
         <code className="font-mono">
           {tokens.map((token, index) => (
             <span key={index} className={`tok-${token.type}`}>
