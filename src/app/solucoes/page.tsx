@@ -7,7 +7,7 @@ import { PaymentLists } from "@/components/payment-lists";
 import { SectionHeader } from "@/components/section-header";
 import { StatusChip } from "@/components/status-chip";
 import { contactHref, gatewayFeatures, reconciliationFeatures } from "@/content/catalog";
-import { siteConfig } from "@/config/site";
+import { docsUrl, siteConfig } from "@/config/site";
 
 const description =
   "Cash-In, Cash-Out, gateway de pagamentos, conciliação e integrações via API da Lottopag: receba, pague e acompanhe cada transação em uma operação integrada.";
@@ -163,9 +163,14 @@ export default function SolucoesPage() {
             title="Integrações configuradas para o seu projeto."
             lead="APIs, permissões e regras operacionais são definidas na implantação, a partir do mapeamento do seu fluxo, e homologadas antes da entrada em operação."
             aside={
-              <ButtonLink href="/implantacao" variant="text" arrow>
-                Ver as etapas de implantação
-              </ButtonLink>
+              <div className="flex flex-col items-start gap-4">
+                <ButtonLink href={docsUrl} variant="text" arrow>
+                  Ver a documentação da API
+                </ButtonLink>
+                <ButtonLink href="/implantacao" variant="text" arrow>
+                  Ver as etapas de implantação
+                </ButtonLink>
+              </div>
             }
           />
           <ol className="grid gap-px overflow-hidden rounded-2xl bg-rule ring-1 ring-rule md:grid-cols-3">

@@ -58,9 +58,13 @@ export const siteConfig = {
   legalLinks: [] as { label: string; href: string }[],
 } as const;
 
+/** Portal de documentação da API (app em docs-site/). */
+export const docsUrl = clean(process.env.NEXT_PUBLIC_DOCS_URL) ?? "https://docs.lottopag.com";
+
 export const mainNav = [
   { label: "Soluções", href: "/solucoes" },
   { label: "Implantação", href: "/implantacao" },
+  { label: "Documentação", href: docsUrl },
   { label: "Contato", href: "/contato" },
 ] as const;
 
