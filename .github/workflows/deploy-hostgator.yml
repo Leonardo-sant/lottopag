@@ -87,4 +87,5 @@ jobs:
           password: ${{ secrets.FTP_PASSWORD }}
           protocol: ${{ vars.FTP_PROTOCOL || 'ftps' }}
           local-dir: ./docs-site/out/
-          server-dir: ${{ vars.FTP_DOCS_SERVER_DIR || './public_html/docs/' }}
+          # Pasta docs/ dentro da raiz do site (FTP_SERVER_DIR), salvo se FTP_DOCS_SERVER_DIR for definida.
+          server-dir: ${{ vars.FTP_DOCS_SERVER_DIR || format('{0}docs/', vars.FTP_SERVER_DIR || './public_html/') }}
