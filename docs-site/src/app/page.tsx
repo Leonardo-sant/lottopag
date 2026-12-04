@@ -38,6 +38,8 @@ const apiMap: { group: string; href: string; ops: { method: Method; path: string
     href: "/pix/recebimento/",
     ops: [
       { method: "GET", path: "/v1/pix/keys", anchor: "chaves" },
+      { method: "POST", path: "/v1/pix/keys", anchor: "criar-chave" },
+      { method: "DELETE", path: "/v1/pix/keys/{key}", anchor: "excluir-chave" },
       { method: "POST", path: "/v1/pix/qr-codes", anchor: "qr-estatico" },
     ],
   },
@@ -150,7 +152,7 @@ export default function Home() {
       </Section>
 
       <Section id="mapa" title="Mapa da API">
-        <p>Doze operações em cinco grupos. Cada rota leva à sua documentação dentro do fluxo.</p>
+        <p>Catorze operações em cinco grupos. Cada rota leva à sua documentação dentro do fluxo.</p>
         <div className="mt-6 max-w-[820px] divide-y divide-rule border-t-2 border-b border-ink border-b-rule">
           {apiMap.map((group) => (
             <div key={group.group} className="grid gap-3 py-4 sm:grid-cols-[220px_minmax(0,1fr)] sm:gap-6">

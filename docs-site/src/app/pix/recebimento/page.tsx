@@ -12,17 +12,17 @@ import type { SeqStep } from "@docs/content/flow";
 
 export const metadata: Metadata = {
   title: "Recebimento Pix",
-  description: "Listar chaves Pix e criar QR Codes estáticos e dinâmicos na API Lottopag.",
+  description: "Listar, criar e excluir chaves Pix aleatórias e criar QR Codes estáticos e dinâmicos na API Lottopag.",
 };
 
 const steps: SeqStep[] = [
   {
     from: "app", to: "api", kind: "request", method: "GET", label: "/v1/pix/keys", note: "pix:read", anchor: "chaves",
-    detail: "Lista as chaves Pix da conta. Serve para confirmar que existe uma chave aleatória, usada na criação do QR.",
+    detail: "Lista as chaves Pix da conta. Serve para confirmar que existe uma chave aleatória, usada na criação do QR. Se não houver, crie uma com POST /v1/pix/keys.",
   },
   {
     from: "api", to: "app", kind: "response", label: "type · key · createdAt", anchor: "chaves",
-    detail: "Cada chave vem com tipo, valor e data de criação. A rota não cria nem altera chaves.",
+    detail: "Cada chave vem com tipo, valor e data de criação.",
   },
   {
     from: "app", to: "api", kind: "request", method: "POST", label: "/v1/pix/qr-codes", note: "{} ou { amount }", anchor: "qr-estatico",
@@ -61,8 +61,11 @@ export default function Recebimento() {
       outline={[
         { anchor: "modalidades", label: "QR estático e dinâmico" },
         { anchor: "chaves", label: "Listar chaves Pix" },
+        { anchor: "criar-chave", label: "Criar chave aleatória" },
+        { anchor: "excluir-chave", label: "Excluir chave aleatória" },
         { anchor: "qr-estatico", label: "Criar QR estático" },
         { anchor: "qr-dinamico", label: "Criar QR dinâmico" },
+        { anchor: "erros-chaves", label: "Outras respostas das chaves" },
         { anchor: "nao-idempotente", label: "Criação não idempotente" },
         { anchor: "conciliacao", label: "Conciliar recebimentos" },
       ]}
@@ -83,7 +86,10 @@ export default function Recebimento() {
       </Section>
 
       <Endpoint id="chaves" method="GET" path="/v1/pix/keys" title="Listar chaves Pix" auth="Bearer" scope="pix:read" effect="read">
-        <p>Lista as chaves da conta autenticada. A rota não cria, altera nem exclui chaves.</p>
+        <p>
+          Lista as chaves da conta autenticada. Para criar ou excluir uma chave aleatória, use{" "}
+          <a href="#criar-chave">POST /v1/pix/keys</a> e <a href="#excluir-chave">DELETE /v1/pix/keys/{"{key}"}</a>.
+        </p>
         <RequestExample request={requests.pixKeys} />
         <Sub>Campos de cada chave</Sub>
         <DocTable
@@ -96,9 +102,109 @@ export default function Recebimento() {
           ]}
         />
         <p className="text-[0.9375rem] !text-ink-muted">
-          Use a lista para confirmar que existe uma chave aleatória antes de gerar QR Codes.
+          Use a lista para confirmar que existe uma chave aleatória antes de gerar QR Codes. Se não houver, crie uma.
         </p>
       </Endpoint>
+
+      <Endpoint
+        id="criar-chave"
+        method="POST"
+        path="/v1/pix/keys"
+        title="Criar chave aleatória"
+        auth="Bearer"
+        scope="pix:write"
+        effect="creates"
+      >
+        <p>
+          Cria uma chave Pix aleatória (EVP) na conta vinculada ao token. Envie a requisição sem corpo: o valor da chave é
+          gerado pelo serviço bancário. Faça a chamada pelo IP autorizado na credencial.
+        </p>
+        <RequestExample request={requests.pixKeyCreate} />
+        <Sub>201 Created · chave criada</Sub>
+        <CodeBlock
+          lang="json"
+          title="Resposta"
+          code={`{
+  "type": "EVP",
+  "key": "4e7b2f8d-61a9-4c53-bd20-793fbc2cd48a",
+  "createdAt": "2026-12-03T10:15:30"
+}`}
+        />
+        <p className="text-[0.9375rem] !text-ink-muted">
+          <C>createdAt</C> usa data e hora local de São Paulo, sem offset, e pode vir <C>null</C> quando a data não for
+          informada.
+        </p>
+        <Sub>202 Accepted · chave pendente</Sub>
+        <p>A solicitação foi aceita, mas o valor da chave ainda não está disponível.</p>
+        <CodeBlock
+          lang="json"
+          title="Resposta"
+          code={`{
+  "status": "PROCESSING"
+}`}
+        />
+        <p>
+          Acompanhe pela <a href="#chaves">listagem de chaves</a> (<C>GET /v1/pix/keys</C>, escopo <C>pix:read</C>).
+        </p>
+        <Callout tone="warning" title="Cada chamada pode criar uma nova chave">
+          <p>
+            A rota não é idempotente. Em caso de timeout ou de resposta <C>202</C>, consulte as chaves da conta antes de
+            repetir a chamada.
+          </p>
+        </Callout>
+      </Endpoint>
+
+      <Endpoint
+        id="excluir-chave"
+        method="DELETE"
+        path="/v1/pix/keys/{key}"
+        title="Excluir chave aleatória"
+        auth="Bearer"
+        scope="pix:write"
+        effect="deletes"
+      >
+        <p>
+          Exclui uma chave aleatória da própria conta. No caminho, use o UUID da chave EVP, como aparece em{" "}
+          <C>key</C> na listagem. Envie a requisição sem corpo.
+        </p>
+        <RequestExample request={requests.pixKeyDelete} />
+        <p>
+          Sucesso é HTTP <C>204 No Content</C>, sem corpo: não tente ler JSON da resposta.
+        </p>
+        <Sub>404 Not Found · chave não encontrada</Sub>
+        <CodeBlock
+          lang="json"
+          title="Resposta"
+          code={`{
+  "code": "pix_key_not_found",
+  "message": "Chave Pix aleatória não encontrada na conta."
+}`}
+        />
+        <Callout tone="warning" title="QR Codes usam a primeira chave aleatória">
+          <p>
+            Novos QR Codes são criados com a primeira chave aleatória disponível na conta. Antes de excluir uma chave,
+            confirme qual chave seus recebimentos usam.
+          </p>
+        </Callout>
+      </Endpoint>
+
+      <Section id="erros-chaves" title="Outras respostas das rotas de chaves">
+        <p>
+          Respostas possíveis em <C>POST /v1/pix/keys</C> e <C>DELETE /v1/pix/keys/{"{key}"}</C>, além das descritas acima.
+        </p>
+        <DocTable
+          columns={["HTTP · código", "Quando ocorre"]}
+          rows={[
+            [<><C>400</C> · <C>invalid_request</C></>, "UUID da chave inválido na exclusão."],
+            [
+              <><C>401</C> · <C>invalid_token</C> / <C>invalid_client_ip</C></>,
+              "Token inválido, ou IP de origem não aceito ou não identificado.",
+            ],
+            [<><C>403</C> · <C>forbidden</C></>, <>Escopo <C>pix:write</C> ausente ou conta sem autorização para a operação.</>],
+            [<><C>5xx</C> · <C>service_unavailable</C></>, "Falha ou indisponibilidade do serviço bancário."],
+          ]}
+        />
+      </Section>
 
       <Endpoint
         id="qr-estatico"

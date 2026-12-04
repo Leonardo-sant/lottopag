@@ -25,6 +25,13 @@ export const requests = {
     ],
   },
   pixKeys: { method: "GET", path: "/v1/pix/keys", auth: "bearer" },
+  pixKeyCreate: { method: "POST", path: "/v1/pix/keys", auth: "bearer", comment: "Sem corpo. Cada chamada pode criar uma nova chave." },
+  pixKeyDelete: {
+    method: "DELETE",
+    path: "/v1/pix/keys/4e7b2f8d-61a9-4c53-bd20-793fbc2cd48a",
+    auth: "bearer",
+    comment: "Troque o UUID do exemplo pela chave aleatória da própria conta.",
+  },
   qrStatic: { method: "POST", path: "/v1/pix/qr-codes", auth: "bearer", json: "{}" },
   qrDynamic: { method: "POST", path: "/v1/pix/qr-codes", auth: "bearer", json: '{"amount":10.0}' },
   intentKey: {

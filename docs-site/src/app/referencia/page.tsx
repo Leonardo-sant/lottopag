@@ -7,7 +7,7 @@ import type { Method } from "@docs/content/nav";
 
 export const metadata: Metadata = {
   title: "Todas as rotas",
-  description: "Referência das 12 operações da API Lottopag com método, escopo e efeito.",
+  description: "Referência das 14 operações da API Lottopag com método, escopo e efeito.",
 };
 
 const ops: { method: Method; path: string; title: string; scope: string; effect: string; href: string }[] = [
@@ -16,6 +16,8 @@ const ops: { method: Method; path: string; title: string; scope: string; effect:
   { method: "GET", path: "/v1/balance", title: "Consultar o saldo", scope: "balance:read", effect: "Leitura", href: "/conta/#saldo" },
   { method: "GET", path: "/v1/statements", title: "Consultar o extrato", scope: "statements:read", effect: "Leitura", href: "/conta/#extrato" },
   { method: "GET", path: "/v1/pix/keys", title: "Listar chaves Pix", scope: "pix:read", effect: "Leitura", href: "/pix/recebimento/#chaves" },
+  { method: "POST", path: "/v1/pix/keys", title: "Criar chave aleatória", scope: "pix:write", effect: "Cria chave", href: "/pix/recebimento/#criar-chave" },
+  { method: "DELETE", path: "/v1/pix/keys/{key}", title: "Excluir chave aleatória", scope: "pix:write", effect: "Exclui chave", href: "/pix/recebimento/#excluir-chave" },
   { method: "POST", path: "/v1/pix/qr-codes", title: "Criar QR estático ou dinâmico", scope: "pix:write", effect: "Cria QR", href: "/pix/recebimento/#qr-estatico" },
   { method: "POST", path: "/v1/pix/intents", title: "Preparar pagamento Pix", scope: "pix:write", effect: "Prepara, sem enviar", href: "/pix/pagamento/#preparar-chave" },
   { method: "POST", path: "/v1/pix/intents/{intent_id}/confirm", title: "Confirmar a intenção", scope: "pix:write", effect: "Envia dinheiro", href: "/pix/pagamento/#confirmar" },
@@ -32,7 +34,7 @@ export default function Referencia() {
       title="Todas as rotas"
       lead={
         <p>
-          As doze operações da API em uma lista, na ordem do ciclo de integração. Cada linha leva à documentação completa
+          As catorze operações da API em uma lista, na ordem do ciclo de integração. Cada linha leva à documentação completa
           dentro do fluxo.
         </p>
       }

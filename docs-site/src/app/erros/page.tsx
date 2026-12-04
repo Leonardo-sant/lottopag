@@ -39,6 +39,11 @@ export default function Erros() {
                 <Link href="/autenticacao/#allowlist">allowlist de IP</Link> (IPv4 e IPv6 são distintos).
               </>,
             ],
+            [<><C>POST /v1/pix/keys</C> · 202</>, <><C>PROCESSING</C>: chave pendente. Consulte a listagem antes de repetir; cada chamada pode criar uma nova chave.</>],
+            [
+              <><C>DELETE /v1/pix/keys/{"{key}"}</C> · 404</>,
+              <><C>pix_key_not_found</C>: a chave aleatória não existe na conta autenticada.</>,
+            ],
             [<>Confirmação · 202</>, <><C>PROCESSING</C>, resultado não final. Acompanhe a transferência; não crie outro pagamento.</>],
             [<>Transferência</>, <><C>PROCESSING</C> segue em andamento; <C>COMPLETED</C> e <C>REJECTED</C> são terminais.</>],
             [<><C>DELETE /v1/webhook</C> · 204</>, "Exclusão concluída. A resposta não tem corpo."],

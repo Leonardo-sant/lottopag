@@ -3,12 +3,13 @@ import { docsMeta, type Method } from "@docs/content/nav";
 import { CopyButton } from "./copy-button";
 import { MethodTag, RoutePath } from "./method-tag";
 
-export type Effect = "read" | "prepares" | "creates" | "changes" | "money";
+export type Effect = "read" | "prepares" | "creates" | "deletes" | "changes" | "money";
 
 const effects: Record<Effect, { label: string; className: string }> = {
   read: { label: "Somente leitura", className: "bg-white text-ink-muted ring-rule" },
   prepares: { label: "Cria intenção · não envia dinheiro", className: "bg-brand-wash text-ink ring-brand/55" },
   creates: { label: "Cria recurso no provedor", className: "bg-brand-wash text-ink ring-brand/55" },
+  deletes: { label: "Exclui recurso no provedor", className: "bg-brand-wash text-ink ring-brand/55" },
   changes: { label: "Altera a entrega de notificações", className: "bg-brand-wash text-ink ring-brand/55" },
   money: { label: "Envia dinheiro real", className: "bg-ink text-brand ring-ink" },
 };

@@ -1,12 +1,12 @@
 /**
  * Navegação, índice de busca e dados globais da documentação.
- * Fonte do conteúdo: guia "LPAG External Banking API" (versão 1.0, 01/12/2026).
+ * Fonte do conteúdo: guia "LPAG External Banking API" (versão 1.0, 01/12/2026, complemento de 03/12/2026).
  */
 
 export const docsMeta = {
   product: "API Lottopag",
   version: "1.0",
-  updated: "1 de dezembro de 2026",
+  updated: "3 de dezembro de 2026",
   baseUrl: "https://lpag-external-api.bskpay.com.br",
   siteUrl: "https://lottopag.com",
 } as const;
@@ -83,14 +83,17 @@ export const navGroups: NavGroup[] = [
       {
         href: "/pix/recebimento/",
         title: "Recebimento Pix",
-        description: "Listar chaves e criar QR Codes estáticos e dinâmicos.",
+        description: "Listar, criar e excluir chaves aleatórias e criar QR Codes estáticos e dinâmicos.",
         endpoints: [
           { method: "GET", path: "/v1/pix/keys", anchor: "chaves", label: "Listar chaves Pix" },
+          { method: "POST", path: "/v1/pix/keys", anchor: "criar-chave", label: "Criar chave aleatória" },
+          { method: "DELETE", path: "/v1/pix/keys/{key}", anchor: "excluir-chave", label: "Excluir chave aleatória" },
           { method: "POST", path: "/v1/pix/qr-codes", anchor: "qr-estatico", label: "Criar QR estático" },
           { method: "POST", path: "/v1/pix/qr-codes", anchor: "qr-dinamico", label: "Criar QR dinâmico" },
         ],
         topics: [
           { anchor: "modalidades", label: "QR estático e dinâmico" },
+          { anchor: "erros-chaves", label: "Erros das rotas de chaves Pix" },
           { anchor: "nao-idempotente", label: "Criação de QR não idempotente" },
           { anchor: "conciliacao", label: "Conciliar recebimentos" },
         ],
@@ -191,7 +194,7 @@ export const navGroups: NavGroup[] = [
       {
         href: "/referencia/",
         title: "Todas as rotas",
-        description: "As 12 operações da API com método, escopo e link para o fluxo.",
+        description: "As 14 operações da API com método, escopo e link para o fluxo.",
       },
     ],
   },

@@ -17,7 +17,7 @@ export const aiPages: AiPage[] = [
     href: "/",
     slug: "visao-geral",
     title: "Visão geral",
-    summary: "URL base, caminho da integração, mapa das 12 operações e segurança das credenciais.",
+    summary: "URL base, caminho da integração, mapa das 14 operações e segurança das credenciais.",
     markdown: `# API Lottopag: visão geral
 
 API externa da Lottopag para a conta vinculada à credencial: saldo, extrato, chaves Pix, QR Codes, pagamentos Pix em duas etapas e notificações por webhook.
@@ -38,7 +38,7 @@ API externa da Lottopag para a conta vinculada à credencial: saldo, extrato, ch
 |---|---|
 | Conectividade e autenticação | \`GET /health\`, \`POST /oauth/token\` |
 | Conta | \`GET /v1/balance\`, \`GET /v1/statements\` |
-| Pix de recebimento | \`GET /v1/pix/keys\`, \`POST /v1/pix/qr-codes\` |
+| Pix de recebimento | \`GET /v1/pix/keys\`, \`POST /v1/pix/keys\`, \`DELETE /v1/pix/keys/{key}\`, \`POST /v1/pix/qr-codes\` |
 | Pix de pagamento | \`POST /v1/pix/intents\`, \`POST /v1/pix/intents/{intent_id}/confirm\`, \`GET /v1/pix/transfers/{intent_id}\` |
 | Webhooks | \`GET\`, \`PUT\` e \`DELETE /v1/webhook\` |
 
@@ -92,7 +92,7 @@ Credencial incorreta ou IP fora da allowlist: \`401\` com erro \`invalid_client\
 | \`balance:read\` | Consultar o saldo |
 | \`statements:read\` | Consultar o extrato |
 | \`pix:read\` | Listar chaves Pix e consultar status de transferências |
-| \`pix:write\` | Criar QR Codes, preparar e confirmar pagamentos Pix |
+| \`pix:write\` | Criar e excluir chaves aleatórias, criar QR Codes, preparar e confirmar pagamentos Pix |
 | \`webhooks:manage\` | Consultar, configurar, substituir e excluir o webhook |
 
 ## Validade e renovação
@@ -155,7 +155,7 @@ Cada consulta retorna até 20 itens. \`possiblyTruncated\` indica que o período
     href: "/pix/recebimento/",
     slug: "pix-recebimento",
     title: "Recebimento Pix",
-    summary: "Listar chaves e criar QR Codes estáticos e dinâmicos (não idempotente).",
+    summary: "Listar, criar e excluir chaves aleatórias e criar QR Codes estáticos e dinâmicos (não idempotente).",
     markdown: `# Recebimento Pix
 
 A integração cria um QR Code e apresenta o código copia e cola ao pagador. O QR usa a primeira chave Pix aleatória da conta; não há campo para escolher outra chave.
@@ -166,7 +166,38 @@ A integração cria um QR Code e apresenta o código copia e cola ao pagador. O 
 | Dinâmico | \`{"amount": 10.0}\` | \`type\` \`DYNAMIC\`, expira em 7.200 s (2 h) |
 
 ## GET /v1/pix/keys
-Escopo \`pix:read\`. Lista as chaves da conta (não cria, altera nem exclui). Campos: \`type\`, \`key\`, \`createdAt\`.
+Escopo \`pix:read\`. Lista as chaves da conta. Campos: \`type\`, \`key\`, \`createdAt\`. Se não houver chave aleatória, crie uma com \`POST /v1/pix/keys\`.
+
+## POST /v1/pix/keys
+Escopo \`pix:write\`. Cria uma chave aleatória (EVP) na conta vinculada ao token. Sem corpo; o valor da chave é gerado pelo serviço bancário. Chame pelo IP autorizado na credencial.
+
+\`\`\`bash
+curl --request POST "${B}/v1/pix/keys" \\
+  --header "Authorization: Bearer $ACCESS_TOKEN"
+\`\`\`
+
+- \`201 Created\`: \`{"type": "EVP", "key": "4e7b2f8d-61a9-4c53-bd20-793fbc2cd48a", "createdAt": "2026-12-03T10:15:30"}\`. \`createdAt\` é hora local de São Paulo, sem offset, e pode vir \`null\`.
+- \`202 Accepted\`: \`{"status": "PROCESSING"}\`, valor da chave ainda pendente. Acompanhe por \`GET /v1/pix/keys\` (\`pix:read\`).
+- Não idempotente: cada POST pode criar uma nova chave. Em timeout ou 202, consulte as chaves antes de repetir.
+
+## DELETE /v1/pix/keys/{key}
+Escopo \`pix:write\`. Exclui uma chave aleatória da própria conta; \`{key}\` é o UUID da chave EVP. Sem corpo.
+
+\`\`\`bash
+curl --request DELETE "${B}/v1/pix/keys/4e7b2f8d-61a9-4c53-bd20-793fbc2cd48a" \\
+  --header "Authorization: Bearer $ACCESS_TOKEN"
+\`\`\`
+
+- \`204 No Content\`: chave excluída, sem corpo.
+- \`404 Not Found\`: \`{"code": "pix_key_not_found", "message": "Chave Pix aleatória não encontrada na conta."}\`.
+
+## Outras respostas das rotas de chaves
+| HTTP · código | Quando ocorre |
+|---|---|
+| 400 \`invalid_request\` | UUID da chave inválido na exclusão |
+| 401 \`invalid_token\` / \`invalid_client_ip\` | Token inválido, ou IP de origem não aceito ou não identificado |
+| 403 \`forbidden\` | Escopo \`pix:write\` ausente ou conta sem autorização para a operação |
+| 5xx \`service_unavailable\` | Falha ou indisponibilidade do serviço bancário |
 
 ## POST /v1/pix/qr-codes (estático)
 Escopo \`pix:write\`. Corpo \`{}\`. Resposta: \`copyPaste\`, \`qrCodeId\`, \`type\` = \`STATIC\`. Cria um QR real no provedor.
@@ -333,6 +364,8 @@ Exclui a configuração ativa e encerra entregas pendentes. Sucesso: HTTP \`204\
 | \`/oauth/token\` 401 \`invalid_client\` | Conferir credencial e allowlist de IP (IPv4/IPv6) |
 | Confirmação 202 \`PROCESSING\` | Não final; acompanhar, não criar outro pagamento |
 | Transferência | \`PROCESSING\` em andamento; \`COMPLETED\`/\`REJECTED\` terminais |
+| \`POST /v1/pix/keys\` 202 \`PROCESSING\` | Chave pendente; consultar a listagem antes de repetir |
+| \`DELETE /v1/pix/keys/{key}\` 404 \`pix_key_not_found\` | Chave aleatória não existe na conta |
 | \`DELETE /v1/webhook\` 204 | Exclusão concluída, sem corpo |
 | Seu receptor 2xx | Evento aceito; deduplicar por \`X-Webhook-Id\` |
 
@@ -382,7 +415,7 @@ Persistência sugerida por pagamento: referência interna, \`intent_id\`, \`amou
 ## Matriz mínima
 - Autenticação: token válido, credencial inválida, IP fora da allowlist, IPv4 vs IPv6.
 - Saldo e extrato: schema real, datas de fronteira, possiblyTruncated.
-- Recebimento: QR estático, QR dinâmico, timeout sem repetição às cegas.
+- Recebimento: criar chave aleatória (201 e 202), excluir chave (204 e 404), QR estático, QR dinâmico, timeout sem repetição às cegas.
 - Preparação: por chave, por copia e cola, revisão de recipient e expiresAt.
 - Confirmação: chave de idempotência estável, PROCESSING, resultado terminal.
 - Webhooks: callback válido, assinatura incorreta, corpo alterado, duplicata, falha temporária de aceitação.
@@ -392,7 +425,7 @@ Persistência sugerida por pagamento: referência interna, \`intent_id\`, \`amou
     href: "/referencia/",
     slug: "referencia",
     title: "Todas as rotas",
-    summary: "As 12 operações com método, escopo e efeito.",
+    summary: "As 14 operações com método, escopo e efeito.",
     markdown: `# Todas as rotas
 
 | Método | Caminho | Escopo | Efeito |
@@ -402,6 +435,8 @@ Persistência sugerida por pagamento: referência interna, \`intent_id\`, \`amou
 | GET | /v1/balance | balance:read | Leitura |
 | GET | /v1/statements | statements:read | Leitura |
 | GET | /v1/pix/keys | pix:read | Leitura |
+| POST | /v1/pix/keys | pix:write | Cria chave aleatória |
+| DELETE | /v1/pix/keys/{key} | pix:write | Exclui chave aleatória |
 | POST | /v1/pix/qr-codes | pix:write | Cria QR |
 | POST | /v1/pix/intents | pix:write | Prepara, sem enviar dinheiro |
 | POST | /v1/pix/intents/{intent_id}/confirm | pix:write | Envia dinheiro real |

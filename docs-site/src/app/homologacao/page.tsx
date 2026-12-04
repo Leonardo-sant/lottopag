@@ -14,7 +14,7 @@ const arrow = <span className="text-ink-muted"> → </span>;
 const matrix = [
   { area: "Autenticação", cases: ["Token válido", "Credencial inválida", "IP fora da allowlist", "Diferença entre IPv4 e IPv6"] },
   { area: "Saldo e extrato", cases: ["Schema real das respostas", "Datas de fronteira", "possiblyTruncated"] },
-  { area: "Recebimento Pix", cases: ["QR estático", "QR dinâmico", "Timeout sem repetição às cegas"] },
+  { area: "Recebimento Pix", cases: ["Criar chave aleatória (201 e 202)", "Excluir chave (204 e 404)", "QR estático", "QR dinâmico", "Timeout sem repetição às cegas"] },
   { area: "Preparação", cases: ["Por chave Pix", "Por copia e cola", "Revisão de recipient e expiresAt"] },
   { area: "Confirmação", cases: ["Chave de idempotência estável", "Resposta PROCESSING", "Resultado terminal"] },
   {
