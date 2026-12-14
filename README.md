@@ -58,7 +58,7 @@ Sem os segredos, o workflow termina sem publicar nada.
 
 Portal de documentação da API externa em `docs-site/`: um segundo app Next.js estático que usa as
 dependências da raiz (não tem `package.json` próprio). Conteúdo derivado do guia "LPAG External
-Banking API" (v1.0, 01/12/2026, com o complemento de chaves Pix de 03/12/2026).
+Banking API" (v1.0, 01/12/2026, com os complementos de 03/12/2026 — chaves Pix — e 14/12/2026 — credenciais e webhooks).
 
 ```bash
 npm run docs:dev        # http://localhost:3001
@@ -69,11 +69,11 @@ npm run docs:build      # gera docs-site/out/
 | Rota | Conteúdo |
 |---|---|
 | `/` | URL base, caminho da integração, primeira chamada, mapa da API |
-| `/autenticacao` | Credenciais, OAuth `client_credentials`, escopos, allowlist |
+| `/autenticacao` | Gerar credenciais no Internet Banking, OAuth `client_credentials`, escopos, IPs autorizados |
 | `/conta` | Saldo e extrato |
 | `/pix/recebimento` | Chaves Pix (listar, criar e excluir EVP) e QR estático/dinâmico |
 | `/pix/pagamento` | Intenção, confirmação (dinheiro real) e status |
-| `/webhooks` | Configuração, assinatura HMAC e deduplicação |
+| `/webhooks` | Eventos, configuração, assinatura HMAC (com vetor de teste), reentregas e exemplos de payload |
 | `/erros`, `/retries`, `/homologacao`, `/referencia` | Operação e referência |
 | `/ferramentas` | Assinatura HMAC, Idempotency-Key e período do extrato (no navegador) |
 | `/ia` | llms.txt, Markdown por página e regras para agentes de código |

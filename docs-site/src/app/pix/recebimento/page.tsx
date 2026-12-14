@@ -38,7 +38,7 @@ const steps: SeqStep[] = [
   },
   {
     from: "payer", to: "payer", kind: "action", label: "Paga pelo app do banco", anchor: "conciliacao",
-    detail: "O pagador conclui no banco dele. Confirme o crédito pelo processo de conciliação combinado com a Lottopag.",
+    detail: "O pagador conclui no banco dele. O crédito chega pelo webhook transaction.status_changed e aparece no extrato.",
   },
 ];
 
@@ -280,10 +280,18 @@ export default function Recebimento() {
 
       <Section id="conciliacao" title="Conciliar recebimentos">
         <p>
-          A resposta da criação confirma que o QR existe, <strong className="font-semibold">não que alguém pagou</strong>.
-          Defina com a Lottopag o processo de confirmação de crédito recebido usado na sua conciliação; o{" "}
-          <Link href="/conta/#extrato">extrato</Link> mostra as movimentações da conta.
+          A resposta da criação confirma que o QR existe, <strong className="font-semibold">não que alguém pagou</strong>. A
+          entrada do dinheiro é notificada pelo webhook <C>transaction.status_changed</C>, com <C>direction</C>{" "}
+          <C>IN</C>, <C>method</C> <C>PIX</C> e <C>status</C> <C>COMPLETED</C>. Para conciliar, procure o{" "}
+          <C>data.id</C> do evento no <Link href="/conta/#extrato">extrato</Link>. Veja o{" "}
+          <Link href="/webhooks/#pix-recebido">exemplo de Pix recebido</Link>.
         </p>
+        <Callout tone="warning" title="O evento não identifica o QR">
+          <p>
+            O payload atual não indica qual QR foi pago, e a expiração de um QR não gera notificação. Associe o crédito ao
+            recebimento esperado pelo valor e pelos dados do pagador, conforme a sua regra de negócio.
+          </p>
+        </Callout>
         <Callout title="Recebimento não é pagamento enviado">
           <p>
             O evento <C>pix.transfer.status_changed</C> e a rota <C>GET /v1/pix/transfers/{"{intent_id}"}</C> pertencem ao

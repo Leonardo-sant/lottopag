@@ -10,7 +10,7 @@ import { C, List, Section } from "@docs/components/section";
 import { docsMeta, type Method } from "@docs/content/nav";
 
 const route = [
-  { stage: "Configurar", detail: "Credenciais e IP autorizado", href: "/autenticacao/#requisitos" },
+  { stage: "Configurar", detail: "Credenciais e IP autorizado", href: "/autenticacao/#obter-credenciais" },
   { stage: "Autenticar", detail: "OAuth client_credentials", href: "/autenticacao/#token" },
   { stage: "Operar", detail: "Consultas e Pix", href: "/conta/" },
   { stage: "Acompanhar", detail: "Status e webhooks", href: "/webhooks/" },
@@ -134,7 +134,7 @@ export default function Home() {
 
       <Section id="primeira-chamada" title="Primeira chamada">
         <p>
-          Com <C>client_id</C> e <C>client_secret</C> em mãos e o IP de saída liberado, estes três comandos confirmam que a
+          Com <C>client_id</C> e <C>client_secret</C> gerados no Internet Banking e o IP de saída cadastrado, estes três comandos confirmam que a
           integração está de pé. Escolha curl, Node.js ou Python nas abas. Os exemplos leem as credenciais de variáveis
           de ambiente (<Link href="/autenticacao/#variaveis">Variáveis dos exemplos</Link>) ou, se preferir, dos valores
           que você informar em <strong className="font-semibold">Seus valores</strong>, no topo da página.
@@ -179,8 +179,9 @@ export default function Home() {
           ))}
         </div>
         <p>
-          A API opera sobre a conta já vinculada à credencial. Abertura de conta, emissão de <C>client_id</C> e{" "}
-          <C>client_secret</C>, escopos e allowlist de IP são definidos no credenciamento com a Lottopag. Autenticar a
+          A API opera sobre a conta já vinculada à credencial. A abertura e o vínculo da conta são feitos com a Lottopag.
+          O <C>client_id</C>, o <C>client_secret</C> e os IPs autorizados são gerados por você no Internet Banking da
+          Lottopag (veja <Link href="/autenticacao/#obter-credenciais">Obter as credenciais</Link>). Autenticar a
           integração não cria uma conta.
         </p>
       </Section>

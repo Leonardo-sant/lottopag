@@ -9,7 +9,7 @@ import { validateIdempotencyKey } from "@docs/lib/validators";
 
 const fields: { name: VarName; label: string; hint: string; placeholder: string }[] = [
   { name: "BASE_URL", label: "URL base", hint: "Endereço da API.", placeholder: docsMeta.baseUrl },
-  { name: "CLIENT_ID", label: "client_id", hint: "Identificador recebido no credenciamento.", placeholder: "seu client_id" },
+  { name: "CLIENT_ID", label: "client_id", hint: "Client ID gerado no Internet Banking da Lottopag.", placeholder: "seu client_id" },
   { name: "CLIENT_SECRET", label: "client_secret", hint: "Segredo da integração.", placeholder: "seu client_secret" },
   { name: "ACCESS_TOKEN", label: "access_token", hint: "Retornado por POST /oauth/token. Vale 30 minutos.", placeholder: "token Bearer" },
   { name: "INTENT_ID", label: "intent_id", hint: "UUID devolvido ao preparar um pagamento.", placeholder: "UUID da intenção" },

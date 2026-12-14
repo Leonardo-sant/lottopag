@@ -132,6 +132,46 @@ li {
   background: var(--color-brand-ink);
 }
 
+/* Passo a passo numerado */
+.prose-doc ol.step-list {
+  margin-top: 1.25rem;
+  max-width: 68ch;
+  counter-reset: step;
+}
+
+.prose-doc ol.step-list > li {
+  position: relative;
+  padding-left: 2.5rem;
+  line-height: 1.65;
+  counter-increment: step;
+}
+
+.prose-doc ol.step-list > li + li {
+  margin-top: 0.875rem;
+}
+
+.prose-doc ol.step-list > li::before {
+  content: counter(step);
+  position: absolute;
+  left: 0;
+  top: 0.05em;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 1.5rem;
+  height: 1.5rem;
+  border-radius: 9999px;
+  background: var(--color-ink);
+  color: #fff;
+  font-size: 0.75rem;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+
+.prose-doc ol.step-list > li > strong {
+  font-weight: 600;
+}
+
 .prose-doc a:not([data-plain]) {
   color: var(--color-ink);
   font-weight: 500;

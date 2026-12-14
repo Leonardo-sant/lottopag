@@ -25,7 +25,7 @@ API externa da Lottopag para a conta vinculada à credencial: saldo, extrato, ch
 - URL base: \`${B}\`
 - Corpos de requisição em JSON, exceto \`POST /oauth/token\`, que recebe \`application/x-www-form-urlencoded\`.
 - Rotas \`/v1\` exigem \`Authorization: Bearer <access_token>\`.
-- A API opera sobre a conta já vinculada à credencial. Abertura de conta, emissão de \`client_id\`/\`client_secret\`, escopos e allowlist de IP são definidos no credenciamento com a Lottopag.
+- A API opera sobre a conta já vinculada à credencial. Abertura e vínculo da conta são feitos com a Lottopag; \`client_id\`, \`client_secret\` e IPs autorizados são gerados pelo cliente no Internet Banking da Lottopag.
 
 ## Caminho da integração
 1. Configurar: credenciais e IP de saída autorizado.
@@ -52,14 +52,24 @@ API externa da Lottopag para a conta vinculada à credencial: saldo, extrato, ch
     href: "/autenticacao/",
     slug: "autenticacao",
     title: "Credenciais e token",
-    summary: "OAuth client_credentials, escopos, validade do token (1.800 s) e allowlist de IP.",
+    summary: "Gerar credenciais no Internet Banking, OAuth client_credentials, escopos, validade do token (1.800 s) e IPs autorizados.",
     markdown: `# Credenciais e token
 
 OAuth 2.0 com grant \`client_credentials\`: autentica a integração, não um usuário final.
 
+## Obter as credenciais (Internet Banking da Lottopag)
+1. Verifique a situação da conta: a emissão está disponível para contas ativas e aprovadas, com PIN transacional cadastrado.
+2. Acesse o Internet Banking da Lottopag com a conta que a aplicação vai consultar ou movimentar.
+3. Abra Configurações.
+4. Selecione Credenciais de API e inicie a emissão para a conta selecionada.
+5. Na primeira emissão, cadastre de 1 a 16 IPs públicos de saída (cada IPv4 ou IPv6 individualmente). Emissão de token e chamadas autenticadas devem partir de um desses IPs.
+6. Confirme com o PIN transacional e salve \`Client ID\` e \`Client Secret\` em um cofre de segredos. O \`Client Secret\` só é exibido na emissão; se perder, gere uma nova credencial e revogue a anterior.
+
+Depois: use \`Client ID\` e \`Client Secret\` em \`POST /oauth/token\` com HTTP Basic, no backend.
+
 ## Antes de começar
-- Receba \`client_id\` e \`client_secret\` no credenciamento e confirme a conta vinculada.
-- Peça a inclusão do IP de saída na allowlist. IPv4 e IPv6 são liberados separadamente.
+- Gere \`client_id\` e \`client_secret\` no Internet Banking e confirme a conta vinculada.
+- Cadastre na credencial os IPs públicos de saída (IPv4 ou IPv6, cada um individualmente).
 - Confirme os escopos concedidos.
 - Para gerar QR Codes, a conta precisa de uma chave Pix aleatória.
 
@@ -84,7 +94,7 @@ curl --request POST "${B}/oauth/token" \\
 \`\`\`
 
 Resposta: o campo a usar é \`access_token\` (exemplo parcial: \`{"access_token": "<token>"}\`).
-Credencial incorreta ou IP fora da allowlist: \`401\` com erro \`invalid_client\`.
+Credencial incorreta ou IP fora dos cadastrados: \`401\` com erro \`invalid_client\`.
 
 ## Escopos
 | Escopo | Autoriza |
@@ -222,7 +232,7 @@ Resposta: \`copyPaste\` (código para o pagador), \`qrCodeId\`, \`type\` = \`DYN
 Em timeout, o QR pode já ter sido criado. Não repita às cegas; registre a operação e trate com a Lottopag.
 
 ## Conciliar
-Criar o QR não comprova pagamento. Combine com a Lottopag o processo de confirmação de crédito recebido. \`pix.transfer.status_changed\` e \`GET /v1/pix/transfers/{intent_id}\` são do fluxo de pagamento enviado, não de recebimento.
+Criar o QR não comprova pagamento. A entrada do dinheiro chega pelo webhook \`transaction.status_changed\` (\`direction\` \`IN\`, \`method\` \`PIX\`, \`status\` \`COMPLETED\`); procure o \`data.id\` do evento no extrato. O payload não identifica o QR pago, e a expiração de um QR não gera notificação. \`pix.transfer.status_changed\` e \`GET /v1/pix/transfers/{intent_id}\` são do fluxo de pagamento enviado, não de recebimento.
 `,
   },
   {
@@ -297,26 +307,36 @@ Escopo \`pix:read\`. Para intenções já confirmadas. Campos: \`id\`, \`amount\
     href: "/webhooks/",
     slug: "webhooks",
     title: "Webhooks",
-    summary: "Configurar o webhook, verificar HMAC-SHA256 e deduplicar por X-Webhook-Id.",
+    summary: "Eventos, configuração, HMAC-SHA256, reentregas, deduplicação por X-Webhook-Id e exemplos de payload.",
     markdown: `# Webhooks
 
 \`GET\`, \`PUT\` e \`DELETE /v1/webhook\` são chamadas da sua integração para a Lottopag (Bearer, escopo \`webhooks:manage\`). A notificação vem no sentido oposto, assinada com o \`signingSecret\`.
 
-- Evento: \`pix.transfer.status_changed\`.
-- Entregas com falha: até oito tentativas.
+- Cada evento chega como POST com JSON (\`Content-Type: application/json\`) na URL registrada.
 - As rotas agem sobre a configuração ativa; não há várias assinaturas.
 
+## Eventos
+| Tipo | Quando chega |
+|---|---|
+| \`transaction.status_changed\` | Movimentação na conta, incluindo Pix recebido e movimentações pelo Internet Banking |
+| \`pix.transfer.status_changed\` | Mudança de status de Pix enviado pela API, para a conta pagadora |
+| \`onboarding.status_changed\` | Mudança de status de cadastro acompanhado pela integração de um parceiro |
+
+Topo de todo evento: \`id\` (= \`X-Webhook-Id\`), \`type\`, \`occurredAt\` (UTC) e \`data\`.
+
 ## GET /v1/webhook
-Retorna a configuração atual. Não conte com esta consulta para recuperar o \`signingSecret\`: ele é exibido uma única vez, no PUT.
+HTTP 200 com \`url\` e \`updatedAt\`; sem cadastro, HTTP 404. Não devolve o \`signingSecret\`.
 
 ## PUT /v1/webhook
 \`\`\`json
 { "url": "https://<seu-dominio>/webhooks/lpag" }
 \`\`\`
-A resposta traz o \`signingSecret\`, exibido uma única vez: guarde em um gerenciador de segredos. Reconfigurar encerra as entregas pendentes da configuração anterior.
+URL: HTTPS, domínio público, porta 443, sem credenciais, query ou fragmento. As entregas seguem direto para ela.
+
+HTTP 200: \`{"url": "...", "signingSecret": "...", "updatedAt": "2026-12-14T13:00:00Z"}\`. Cada PUT gera um novo segredo: guarde em um gerenciador de segredos. Reconfigurar encerra as entregas pendentes da configuração anterior.
 
 ## Verificar a assinatura
-Headers: \`X-Webhook-Timestamp\` (Unix, segundos), \`X-Webhook-Id\`, \`X-Webhook-Signature\` (\`sha256=\` + HMAC hexadecimal).
+Headers: \`X-Webhook-Id\` (= \`id\` no topo do JSON), \`X-Webhook-Timestamp\` (Unix, segundos, da tentativa), \`X-Webhook-Signature\` (\`sha256=\` + HMAC hexadecimal).
 
 \`\`\`
 mensagem   = X-Webhook-Timestamp + "." + X-Webhook-Id + "." + raw_request_body
@@ -326,6 +346,19 @@ assinatura = "sha256=" + digest hexadecimal
 \`\`\`
 
 Use os bytes originais do corpo. Não faça parse e re-serialização antes de verificar.
+
+Vetor de teste (fictício; corpo de exatamente 2 bytes, sem quebra de linha):
+\`\`\`
+signingSecret = exemplo-segredo
+timestamp     = 1765713600
+idDaEntrega   = 11111111-1111-4111-8111-111111111111
+corpoOriginal = {}
+assinatura    = sha256=fe3ac46598027059830ddcbabdad63091aba9c3565f2ada6bf47291fa6ced310
+\`\`\`
+
+Várias contas na mesma URL: cada configuração tem seu segredo. Em movimentações, use \`data.account\` para escolher o segredo; em onboarding, selecione pela URL ou teste os segredos associados a ela. Processe só depois de validar.
+
+Reentregas: falhas de rede e respostas 408, 429 ou 5xx geram novas tentativas, até oito no total, com intervalo crescente. \`X-Webhook-Id\` e corpo se mantêm; timestamp e assinatura são recalculados. A ordem de chegada varia.
 
 \`\`\`js
 import { createHmac, timingSafeEqual } from 'node:crypto';
@@ -349,6 +382,39 @@ function verifySignature(rawBody, timestamp, webhookId, signature, secret) {
 
 ## DELETE /v1/webhook
 Exclui a configuração ativa e encerra entregas pendentes. Sucesso: HTTP \`204\`, sem corpo.
+
+## Exemplo: Pix recebido (transaction.status_changed, dados fictícios)
+\`\`\`json
+{"id":"581c5040-450a-38dc-9d1c-01f29af79571","type":"transaction.status_changed","occurredAt":"2026-12-14T13:15:00Z","data":{"id":"TX-EXEMPLO-PIX-IN-001","direction":"IN","method":"PIX","status":"COMPLETED","amount":150.75,"currency":"BRL","account":{"taxNumber":"00000000000000","ispb":"37753531","accountBranch":"0001","accountNumber":"00012345","accountDigit":"6"},"fromName":"Pessoa Pagadora Exemplo","fromTaxNumber":"00000000001","fromBank":"Banco Exemplo","fromIspb":"00000000","fromBranch":"0123","fromAccountNumber":"00045678","toName":"Empresa Recebedora Exemplo","toTaxNumber":"00000000000000","toBank":"Instituição Liquidante Exemplo","toIspb":"37753531","toBranch":"0001","toAccountNumber":"00012345"}}
+\`\`\`
+- Concilie procurando \`data.id\` (transação no liquidante) em \`GET /v1/statements\`.
+- \`direction\`: \`IN\` ou \`OUT\`. \`method\`: \`PIX\`, \`TED\`, \`TEF\`, \`REFUND\` ou \`FEE\`. \`status\`: \`PROCESSING\`, \`COMPLETED\`, \`REJECTED\` ou \`UNKNOWN\`.
+- Pagamento de QR Code: o evento confirma a entrada, mas não identifica o QR; expiração de QR não notifica.
+
+## Exemplo: Pix enviado (pix.transfer.status_changed, dados fictícios)
+\`\`\`json
+{"id":"fac44926-fdfe-49f3-9e31-85dd6db3c1f4","type":"pix.transfer.status_changed","occurredAt":"2026-12-14T13:22:06Z","data":{"id":"22608af1-c9f4-4bb6-9b3d-32431360281e","status":"COMPLETED","amount":82.4,"currency":"BRL","idempotencyKey":"PEDIDO-EXEMPLO-082","providerTransactionId":"TX-EXEMPLO-PIX-OUT-001","account":{"taxNumber":"00000000000000","ispb":"37753531","accountBranch":"0001","accountNumber":"00012345","accountDigit":"6"},"fromName":"Empresa Pagadora Exemplo","fromTaxNumber":"00000000000000","fromBank":"Instituição Liquidante Exemplo","fromIspb":"37753531","fromBranch":"0001","fromAccountNumber":"00012345","toName":"Pessoa Beneficiária Exemplo","toTaxNumber":"00000000002","toBank":"Banco Exemplo","toIspb":"00000000","toBranch":"0456","toAccountNumber":"00098765"}}
+\`\`\`
+- \`data.id\` é o \`intent_id\` (usado em \`GET /v1/pix/transfers/{intent_id}\`).
+- \`data.idempotencyKey\` vincula ao pedido com \`Idempotency-Key\`; pode faltar em confirmações antigas.
+- \`data.providerTransactionId\` localiza o lançamento no extrato quando já devolvido. No primeiro \`PROCESSING\`, ele e os dados do beneficiário podem ser \`null\`. Finais: \`COMPLETED\` e \`REJECTED\`.
+
+## Exemplo: onboarding (onboarding.status_changed, dados fictícios)
+\`\`\`json
+{"id":"69960605-b99c-4418-95ed-c769c82db99b","type":"onboarding.status_changed","occurredAt":"2026-12-14T13:45:00Z","data":{"id":"49cbe1d9-965b-4a3d-9897-c2fdb91366cb","status":"ACCOUNT_APPROVED"}}
+\`\`\`
+Use \`data.id\` em \`GET /v1/onboardings/{id}\` para ver o estado atual e os dados bancários quando disponíveis.
+
+## Campos para conciliar
+| Campo | Identifica |
+|---|---|
+| \`id\` no topo | A entrega (= \`X-Webhook-Id\`); deduplicar reentregas |
+| \`data.account\` | Conta notificada (ISPB, agência, número, dígito) |
+| \`data.id\` | Transação no liquidante (transaction), intenção Pix (pix.transfer) ou solicitação de abertura (onboarding) |
+| \`data.idempotencyKey\` | Pedido do integrador no Pix enviado; pode haver vários eventos de status |
+| \`data.providerTransactionId\` | Transação no liquidante, para conciliar Pix enviado com o extrato |
+
+\`from*\` = pagador, \`to*\` = beneficiário. CPF/CNPJ no formato recebido, sem máscara. Dados indisponíveis = \`null\`. \`occurredAt\` em UTC. \`amount\` na unidade da moeda (\`150.75\` = R$ 150,75).
 `,
   },
   {
@@ -366,8 +432,10 @@ Exclui a configuração ativa e encerra entregas pendentes. Sucesso: HTTP \`204\
 | Transferência | \`PROCESSING\` em andamento; \`COMPLETED\`/\`REJECTED\` terminais |
 | \`POST /v1/pix/keys\` 202 \`PROCESSING\` | Chave pendente; consultar a listagem antes de repetir |
 | \`DELETE /v1/pix/keys/{key}\` 404 \`pix_key_not_found\` | Chave aleatória não existe na conta |
+| \`GET /v1/webhook\` 404 | Não há webhook configurado |
 | \`DELETE /v1/webhook\` 204 | Exclusão concluída, sem corpo |
 | Seu receptor 2xx | Evento aceito; deduplicar por \`X-Webhook-Id\` |
+| Seu receptor 408, 429 ou 5xx | Nova tentativa, até oito no total, mesmo \`X-Webhook-Id\` e corpo |
 
 Não assuma 403 para falta de escopo, 422 para parâmetro inválido, 404 para transferência ausente nem corpo \`{"detail": ...}\`. Confirme status e corpo reais em homologação.
 
@@ -407,18 +475,18 @@ Persistência sugerida por pagamento: referência interna, \`intent_id\`, \`amou
 | Objetivo | Sequência | Concluído quando |
 |---|---|---|
 | Consulta financeira | /health → /oauth/token → /v1/balance → /v1/statements | Token válido, respostas interpretadas, truncamento considerado |
-| Preparar recebimento | /oauth/token → /v1/pix/keys → /v1/pix/qr-codes | QR criado e apresentado; crédito confirmado pela conciliação combinada |
+| Preparar recebimento | /oauth/token → /v1/pix/keys → /v1/pix/qr-codes | QR criado e apresentado; crédito confirmado pelo webhook transaction.status_changed e localizado no extrato |
 | Pagamento por chave | /oauth/token → /v1/pix/intents → revisão → /confirm → /transfers/{id} | Desfecho terminal confirmado e conciliado |
 | Pagamento por copia e cola | Mesmo fluxo, com copyPaste | Revisão considera os dados resolvidos do código |
 | Receber notificações | endpoint → PUT /v1/webhook → signingSecret → validar e deduplicar | Aceite durável, HMAC confere, duplicatas sem efeito |
 
 ## Matriz mínima
-- Autenticação: token válido, credencial inválida, IP fora da allowlist, IPv4 vs IPv6.
+- Autenticação: token válido, credencial inválida, IP fora dos cadastrados, IPv4 vs IPv6.
 - Saldo e extrato: schema real, datas de fronteira, possiblyTruncated.
 - Recebimento: criar chave aleatória (201 e 202), excluir chave (204 e 404), QR estático, QR dinâmico, timeout sem repetição às cegas.
 - Preparação: por chave, por copia e cola, revisão de recipient e expiresAt.
 - Confirmação: chave de idempotência estável, PROCESSING, resultado terminal.
-- Webhooks: callback válido, assinatura incorreta, corpo alterado, duplicata, falha temporária de aceitação.
+- Webhooks: vetor de teste da assinatura, callback válido, assinatura incorreta, corpo alterado, duplicata, reentrega com novo timestamp, falha temporária de aceitação, Pix recebido.
 `,
   },
   {
@@ -445,7 +513,7 @@ Persistência sugerida por pagamento: referência interna, \`intent_id\`, \`amou
 | PUT | /v1/webhook | webhooks:manage | Altera entregas |
 | DELETE | /v1/webhook | webhooks:manage | Altera entregas |
 
-Evento: \`pix.transfer.status_changed\`, enviado ao endpoint configurado, assinado com HMAC-SHA256.
+Eventos (enviados ao endpoint configurado, assinados com HMAC-SHA256): \`transaction.status_changed\` (movimentação na conta, inclui Pix recebido), \`pix.transfer.status_changed\` (Pix enviado pela API), \`onboarding.status_changed\` (cadastro acompanhado por parceiro).
 `,
   },
 ];

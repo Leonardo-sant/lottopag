@@ -1,12 +1,12 @@
 /**
  * Navegação, índice de busca e dados globais da documentação.
- * Fonte do conteúdo: guia "LPAG External Banking API" (versão 1.0, 01/12/2026, complemento de 03/12/2026).
+ * Fonte do conteúdo: guia "LPAG External Banking API" (versão 1.0, 01/12/2026, complementos de 03/12 e 14/12/2026).
  */
 
 export const docsMeta = {
   product: "API Lottopag",
   version: "1.0",
-  updated: "3 de dezembro de 2026",
+  updated: "14 de dezembro de 2026",
   baseUrl: "https://lpag-external-api.bskpay.com.br",
   siteUrl: "https://lottopag.com",
 } as const;
@@ -50,17 +50,18 @@ export const navGroups: NavGroup[] = [
       {
         href: "/autenticacao/",
         title: "Credenciais e token",
-        description: "OAuth client_credentials, escopos, validade do token e allowlist de IP.",
+        description: "Gerar credenciais no Internet Banking, OAuth client_credentials, escopos, validade do token e IPs autorizados.",
         endpoints: [
           { method: "GET", path: "/health", anchor: "health", label: "Verificar o gateway" },
           { method: "POST", path: "/oauth/token", anchor: "token", label: "Emitir token de acesso" },
         ],
         topics: [
+          { anchor: "obter-credenciais", label: "Obter as credenciais (Internet Banking)" },
           { anchor: "requisitos", label: "Antes de começar" },
           { anchor: "variaveis", label: "Variáveis dos exemplos" },
           { anchor: "escopos", label: "Escopos" },
           { anchor: "validade", label: "Validade e renovação do token" },
-          { anchor: "allowlist", label: "Allowlist de IP" },
+          { anchor: "allowlist", label: "IPs autorizados (allowlist)" },
           { anchor: "bearer", label: "Usar o token" },
           { anchor: "insomnia", label: "Coleção Insomnia" },
         ],
@@ -118,7 +119,7 @@ export const navGroups: NavGroup[] = [
       {
         href: "/webhooks/",
         title: "Webhooks",
-        description: "Configurar o endpoint, verificar a assinatura HMAC e deduplicar entregas.",
+        description: "Eventos, configuração do endpoint, assinatura HMAC, reentregas e exemplos de payload.",
         endpoints: [
           { method: "GET", path: "/v1/webhook", anchor: "consultar", label: "Consultar a configuração" },
           { method: "PUT", path: "/v1/webhook", anchor: "configurar", label: "Configurar ou substituir" },
@@ -126,8 +127,14 @@ export const navGroups: NavGroup[] = [
         ],
         topics: [
           { anchor: "sentidos", label: "Os dois sentidos do webhook" },
+          { anchor: "eventos", label: "Eventos disponíveis" },
           { anchor: "assinatura", label: "Verificar a assinatura" },
-          { anchor: "receber", label: "Aceitar e deduplicar" },
+          { anchor: "varias-contas", label: "Várias contas na mesma URL" },
+          { anchor: "receber", label: "Confirmar, deduplicar e reentregas" },
+          { anchor: "pix-recebido", label: "Exemplo: Pix recebido (transaction.status_changed)" },
+          { anchor: "pix-enviado", label: "Exemplo: Pix enviado (pix.transfer.status_changed)" },
+          { anchor: "onboarding", label: "Exemplo: onboarding.status_changed" },
+          { anchor: "campos", label: "Campos para conciliar eventos" },
         ],
       },
     ],

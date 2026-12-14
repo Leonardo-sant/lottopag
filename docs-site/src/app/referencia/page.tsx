@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { DocPage } from "@docs/components/doc-page";
 import { MethodTag, RoutePath } from "@docs/components/method-tag";
-import { C, Section } from "@docs/components/section";
+import { C, List, Section } from "@docs/components/section";
 import type { Method } from "@docs/content/nav";
 
 export const metadata: Metadata = {
@@ -78,10 +78,16 @@ export default function Referencia() {
 
       <Section id="eventos" title="Eventos">
         <p>
-          <C>pix.transfer.status_changed</C>: enviado ao endpoint configurado em <C>PUT /v1/webhook</C> quando o status de
-          uma transferência Pix muda. Assinado com HMAC-SHA256; veja{" "}
-          <Link href="/webhooks/#assinatura">Verificar a assinatura</Link>.
+          Enviados ao endpoint configurado em <C>PUT /v1/webhook</C>, assinados com HMAC-SHA256 (veja{" "}
+          <Link href="/webhooks/#assinatura">Verificar a assinatura</Link>):
         </p>
+        <List
+          items={[
+            <><C>transaction.status_changed</C>: movimentação na conta, incluindo Pix recebido. <Link href="/webhooks/#pix-recebido">Exemplo</Link>.</>,
+            <><C>pix.transfer.status_changed</C>: mudança de status de um Pix enviado pela API. <Link href="/webhooks/#pix-enviado">Exemplo</Link>.</>,
+            <><C>onboarding.status_changed</C>: mudança de status de um cadastro acompanhado por parceiro. <Link href="/webhooks/#onboarding">Exemplo</Link>.</>,
+          ]}
+        />
       </Section>
     </DocPage>
   );

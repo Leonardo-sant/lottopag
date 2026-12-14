@@ -80,6 +80,15 @@ async function hmacHex(secret: string, message: string) {
 
 const sampleBody = '{"exemplo":"cole aqui o corpo bruto exatamente como recebido"}';
 
+/** Vetor de teste fictício publicado no guia: corpo de exatamente dois bytes, sem quebra de linha. */
+export const signatureTestVector = {
+  secret: "exemplo-segredo",
+  timestamp: "1765713600",
+  webhookId: "11111111-1111-4111-8111-111111111111",
+  body: "{}",
+  signature: "sha256=fe3ac46598027059830ddcbabdad63091aba9c3565f2ada6bf47291fa6ced310",
+} as const;
+
 /** Calcula a assinatura esperada de uma notificação e compara com a recebida. Roda só no navegador. */
 export function SignatureTool() {
   const id = useId();
@@ -117,6 +126,21 @@ export function SignatureTool() {
       title="Calcular e conferir a assinatura"
       intro="Cole os headers e o corpo bruto de uma entrega. O cálculo usa a Web Crypto deste navegador; nada é enviado."
     >
+      <button
+        type="button"
+        onClick={() => {
+          const v = signatureTestVector;
+          setSecret(v.secret);
+          setTimestamp(v.timestamp);
+          setWebhookId(v.webhookId);
+          setBody(v.body);
+          setReceived(v.signature);
+          setNow(Math.floor(Date.now() / 1000));
+        }}
+        className="mb-4 inline-flex h-9 items-center gap-1.5 rounded-lg bg-white px-3 text-[0.8125rem] font-medium text-ink ring-1 ring-rule hover:bg-paper"
+      >
+        Usar o vetor de teste
+      </button>
       <div className="grid gap-4 sm:grid-cols-2">
         <Field label="signingSecret" htmlFor={`${id}-secret`} hint="Exatamente como recebido no PUT /v1/webhook (texto UTF-8).">
           <input id={`${id}-secret`} type="password" autoComplete="off" spellCheck={false} className={inputClass} value={secret} onChange={(e) => setSecret(e.target.value)} placeholder="segredo de assinatura" />
@@ -198,7 +222,7 @@ export function SignatureTool() {
               </Verdict>
             )
           ) : null}
-          {age !== null && Math.abs(age) > 600 && (
+          {age !== null && Math.abs(age) > 600 && timestamp !== signatureTestVector.timestamp && (
             <Verdict tone="edge">
               <p>
                 O timestamp está a {Math.round(Math.abs(age) / 60)} minutos do relógio atual. Aplique a tolerância de replay

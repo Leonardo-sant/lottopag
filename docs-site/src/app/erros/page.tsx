@@ -46,8 +46,10 @@ export default function Erros() {
             ],
             [<>Confirmação · 202</>, <><C>PROCESSING</C>, resultado não final. Acompanhe a transferência; não crie outro pagamento.</>],
             [<>Transferência</>, <><C>PROCESSING</C> segue em andamento; <C>COMPLETED</C> e <C>REJECTED</C> são terminais.</>],
+            [<><C>GET /v1/webhook</C> · 404</>, "Não há webhook configurado para a conta."],
             [<><C>DELETE /v1/webhook</C> · 204</>, "Exclusão concluída. A resposta não tem corpo."],
             [<>Seu receptor · 2xx</>, <>Evento aceito. Deduplique pelo <C>X-Webhook-Id</C>.</>],
+            [<>Seu receptor · 408, 429 ou 5xx</>, <>A entrega é tentada de novo, até oito vezes no total, com o mesmo <C>X-Webhook-Id</C> e corpo.</>],
           ]}
         />
       </Section>

@@ -270,6 +270,15 @@ export default function Pagamento() {
             <>
               Com <C>COMPLETED</C> ou <C>REJECTED</C>, registre o desfecho e o <C>providerTransactionId</C> quando houver.
             </>,
+            <>
+              No webhook <C>pix.transfer.status_changed</C>, <C>data.id</C> é o <C>intent_id</C> e{" "}
+              <C>data.idempotencyKey</C> vincula o evento ao pedido. Veja o{" "}
+              <Link href="/webhooks/#pix-enviado">exemplo de Pix enviado</Link>.
+            </>,
+            <>
+              Use <C>providerTransactionId</C> para localizar o lançamento no <Link href="/conta/#extrato">extrato</Link>. No
+              primeiro <C>PROCESSING</C>, ele e os dados do beneficiário podem vir como <C>null</C>.
+            </>,
             <>Não presuma ordem de entrega dos webhooks. Em dúvida, consulte o estado atual.</>,
             <>Não converta tempo decorrido em <C>REJECTED</C> por conta própria.</>,
           ]}

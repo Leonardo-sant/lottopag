@@ -12,14 +12,14 @@ export const metadata: Metadata = {
 const arrow = <span className="text-ink-muted"> → </span>;
 
 const matrix = [
-  { area: "Autenticação", cases: ["Token válido", "Credencial inválida", "IP fora da allowlist", "Diferença entre IPv4 e IPv6"] },
+  { area: "Autenticação", cases: ["Token válido", "Credencial inválida", "IP fora dos cadastrados", "Diferença entre IPv4 e IPv6"] },
   { area: "Saldo e extrato", cases: ["Schema real das respostas", "Datas de fronteira", "possiblyTruncated"] },
   { area: "Recebimento Pix", cases: ["Criar chave aleatória (201 e 202)", "Excluir chave (204 e 404)", "QR estático", "QR dinâmico", "Timeout sem repetição às cegas"] },
   { area: "Preparação", cases: ["Por chave Pix", "Por copia e cola", "Revisão de recipient e expiresAt"] },
   { area: "Confirmação", cases: ["Chave de idempotência estável", "Resposta PROCESSING", "Resultado terminal"] },
   {
     area: "Webhooks",
-    cases: ["Callback válido", "Assinatura incorreta", "Corpo alterado", "Mensagem duplicada", "Falha temporária de aceitação"],
+    cases: ["Vetor de teste da assinatura", "Callback válido", "Assinatura incorreta", "Corpo alterado", "Mensagem duplicada", "Reentrega com novo timestamp", "Falha temporária de aceitação", "Pix recebido (transaction.status_changed)"],
   },
 ];
 
@@ -52,7 +52,7 @@ export default function Homologacao() {
             [
               <Link key="r" href="/pix/recebimento/">Preparar recebimento</Link>,
               <span key="s" className="font-mono text-[0.8125rem]">/oauth/token{arrow}/v1/pix/keys{arrow}/v1/pix/qr-codes</span>,
-              "QR criado e apresentado; crédito confirmado pelo processo de conciliação combinado.",
+              "QR criado e apresentado; crédito confirmado pelo webhook transaction.status_changed e localizado no extrato.",
             ],
             [
               <Link key="p" href="/pix/pagamento/#preparar-chave">Pagamento por chave</Link>,

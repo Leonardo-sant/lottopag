@@ -13,7 +13,7 @@ import type { SeqStep } from "@docs/content/flow";
 
 export const metadata: Metadata = {
   title: "Webhooks",
-  description: "Configurar o webhook, verificar a assinatura HMAC-SHA256 e deduplicar entregas da API Lottopag.",
+  description: "Configurar o webhook, eventos disponíveis, assinatura HMAC-SHA256, reentregas e exemplos de payload da API Lottopag.",
 };
 
 const steps: SeqStep[] = [
@@ -23,17 +23,17 @@ const steps: SeqStep[] = [
   { from: "app", to: "api", kind: "request", method: "PUT", label: "/v1/webhook", note: "{ url }", anchor: "configurar",
     detail: "Sua aplicação registra a URL com PUT /v1/webhook. Reconfigurar encerra as entregas pendentes da configuração anterior.",
   },
-  { from: "api", to: "app", kind: "response", label: "signingSecret", note: "exibido uma única vez", anchor: "configurar",
-    detail: "A resposta traz o signingSecret, exibido uma única vez. Guarde-o em um gerenciador de segredos.",
+  { from: "api", to: "app", kind: "response", label: "200 · url · signingSecret", note: "novo segredo a cada PUT", anchor: "configurar",
+    detail: "A resposta HTTP 200 traz a URL, o signingSecret e updatedAt. Cada PUT gera um novo segredo: guarde-o em um gerenciador de segredos.",
   },
-  { from: "api", to: "hook", kind: "request", label: "pix.transfer.status_changed", note: "X-Webhook-Timestamp · Id · Signature", anchor: "assinatura",
-    detail: "A cada mudança de status de uma transferência Pix, a API envia o evento com os headers de timestamp, id e assinatura.",
+  { from: "api", to: "hook", kind: "request", label: "POST evento JSON", note: "X-Webhook-Timestamp · Id · Signature", anchor: "eventos",
+    detail: "A cada evento (movimentação na conta, status de Pix enviado ou onboarding), a Lottopag faz um POST com JSON e os headers de timestamp, id e assinatura.",
   },
   { from: "hook", to: "hook", kind: "action", label: "Validar HMAC e deduplicar", anchor: "receber",
     detail: "O receptor valida o HMAC sobre timestamp.id.corpo_bruto e grava o X-Webhook-Id para não processar a mesma entrega duas vezes.",
   },
   { from: "hook", to: "api", kind: "response", label: "2xx", note: "aceito de forma durável", anchor: "receber",
-    detail: "Aceita de forma durável, o receptor responde 2xx. Entregas com falha são tentadas até oito vezes.",
+    detail: "Aceita de forma durável, o receptor responde 2xx. Falhas de rede e respostas 408, 429 ou 5xx geram novas tentativas, até oito no total.",
   },
   { from: "app", to: "api", kind: "request", method: "DELETE", label: "/v1/webhook", note: "encerra entregas pendentes", anchor: "excluir",
     detail: "DELETE /v1/webhook exclui a configuração ativa, encerra as entregas pendentes e responde 204, sem corpo.",
@@ -47,8 +47,9 @@ export default function Webhooks() {
       title="Webhooks"
       lead={
         <p>
-          A API avisa sua aplicação quando o status de uma transferência Pix muda. Você registra um endpoint HTTPS, guarda o
-          segredo de assinatura e valida cada entrega antes de processá-la.
+          A Lottopag avisa sua aplicação quando há movimentação na conta (incluindo Pix recebido), quando o status de um Pix
+          enviado pela API muda e quando um cadastro acompanhado avança. Você registra um endpoint HTTPS, guarda o segredo de
+          assinatura e valida cada entrega antes de processá-la.
         </p>
       }
       flow={{
@@ -58,11 +59,17 @@ export default function Webhooks() {
       }}
       outline={[
         { anchor: "sentidos", label: "Os dois sentidos" },
+        { anchor: "eventos", label: "Eventos disponíveis" },
         { anchor: "consultar", label: "Consultar a configuração" },
         { anchor: "configurar", label: "Configurar ou substituir" },
-        { anchor: "assinatura", label: "Verificar a assinatura" },
-        { anchor: "receber", label: "Aceitar e deduplicar" },
         { anchor: "excluir", label: "Excluir a configuração" },
+        { anchor: "assinatura", label: "Verificar a assinatura" },
+        { anchor: "varias-contas", label: "Várias contas na mesma URL" },
+        { anchor: "receber", label: "Confirmar e deduplicar" },
+        { anchor: "pix-recebido", label: "Exemplo: Pix recebido" },
+        { anchor: "pix-enviado", label: "Exemplo: Pix enviado" },
+        { anchor: "onboarding", label: "Exemplo: onboarding" },
+        { anchor: "campos", label: "Campos para conciliar" },
       ]}
     >
       <Section id="sentidos" title="Os dois sentidos">
@@ -73,18 +80,63 @@ export default function Webhooks() {
         </p>
         <List
           items={[
-            <>Evento notificado: <C>pix.transfer.status_changed</C>, do fluxo de <Link href="/pix/pagamento/">pagamento Pix</Link>.</>,
-            <>Entregas com falha são tentadas até oito vezes.</>,
+            <>Cada evento chega como um <C>POST</C> com JSON (<C>Content-Type: application/json</C>) na URL registrada.</>,
+            <>Para administrar a URL, use um token com o escopo <C>webhooks:manage</C>, chamando a partir de um IP autorizado.</>,
             <>As três rotas agem sobre a configuração ativa; não há seleção entre várias assinaturas.</>,
           ]}
         />
       </Section>
 
+      <Section id="eventos" title="Eventos disponíveis">
+        <DocTable
+          columns={["Tipo", "Quando chega"]}
+          rows={[
+            [
+              <C key="t">transaction.status_changed</C>,
+              <>
+                Movimentação identificada na conta, incluindo Pix recebido e movimentações feitas pelo Internet Banking. Veja o{" "}
+                <a href="#pix-recebido">exemplo de Pix recebido</a>.
+              </>,
+            ],
+            [
+              <C key="p">pix.transfer.status_changed</C>,
+              <>
+                Mudança de status de um Pix enviado pela API, notificada à conta pagadora. Veja o{" "}
+                <a href="#pix-enviado">exemplo de Pix enviado</a>.
+              </>,
+            ],
+            [
+              <C key="o">onboarding.status_changed</C>,
+              <>
+                Mudança de status de um cadastro acompanhado pela integração de um parceiro. Veja o{" "}
+                <a href="#onboarding">exemplo de onboarding</a>.
+              </>,
+            ],
+          ]}
+        />
+        <Sub>Estrutura comum</Sub>
+        <p>
+          Todo evento traz no topo <C>id</C> (a entrega, igual ao header <C>X-Webhook-Id</C>), <C>type</C>,{" "}
+          <C>occurredAt</C> (horário de geração do evento, em UTC) e o objeto <C>data</C>, que muda conforme o tipo.
+        </p>
+      </Section>
+
       <Endpoint id="consultar" method="GET" path="/v1/webhook" title="Consultar a configuração" auth="Bearer" scope="webhooks:manage" effect="read">
         <p>Retorna a configuração atual. Sem parâmetros e sem corpo.</p>
         <RequestExample request={requests.webhookGet} />
+        <p>
+          HTTP <C>200</C> traz <C>url</C> e <C>updatedAt</C>. Sem configuração cadastrada, a resposta é HTTP <C>404</C>.
+        </p>
+        <CodeBlock
+          lang="json"
+          title="Resposta · 200"
+          code={`{
+  "url": "https://integrador.example/webhooks/lpag",
+  "updatedAt": "2026-12-14T13:00:00Z"
+}`}
+        />
         <p className="text-[0.9375rem] !text-ink-muted">
-          Não conte com esta consulta para recuperar o <C>signingSecret</C>: ele é exibido uma única vez, na configuração.
+          A consulta não devolve o <C>signingSecret</C>: ele só aparece na resposta do <C>PUT</C>.
         </p>
       </Endpoint>
 
@@ -108,12 +160,29 @@ export default function Webhooks() {
           Substitua o domínio de exemplo por um endereço HTTPS sob controle da sua integração.
         </p>
         <RequestExample title="Requisição" request={requests.webhookPut} />
+        <Sub>Regras da URL</Sub>
+        <List
+          items={[
+            <>HTTPS, em domínio público, na porta 443.</>,
+            <>Sem credenciais na URL, sem parâmetros de consulta e sem fragmento (<C>#</C>).</>,
+            <>As entregas seguem diretamente para a URL registrada.</>,
+          ]}
+        />
         <Sub>Resposta e segredo</Sub>
         <p>
-          A resposta traz o <C>signingSecret</C>, <strong className="font-semibold">exibido uma única vez</strong>. Guarde o
-          valor exatamente como recebido em um gerenciador de segredos, sem passar por logs, e disponibilize-o ao serviço
-          receptor. Ao reconfigurar, use o novo segredo; não presuma que o anterior continua válido.
+          HTTP <C>200</C> devolve a URL, o <C>signingSecret</C> e <C>updatedAt</C>. O segredo é exibido só nesta resposta e{" "}
+          <strong className="font-semibold">cada PUT gera um novo segredo</strong>. Guarde o valor exatamente como recebido em
+          um gerenciador de segredos, sem passar por logs, e disponibilize-o ao serviço receptor.
         </p>
+        <CodeBlock
+          lang="json"
+          title="Resposta · 200 · valores fictícios"
+          code={`{
+  "url": "https://integrador.example/webhooks/lpag",
+  "signingSecret": "segredo-ficticio-apenas-para-o-exemplo",
+  "updatedAt": "2026-12-14T13:00:00Z"
+}`}
+        />
         <Callout tone="warning" title="Substituir interrompe entregas pendentes">
           <p>
             Reconfigurar encerra as entregas pendentes da configuração anterior. Prepare e teste o novo receptor antes do{" "}
@@ -122,15 +191,40 @@ export default function Webhooks() {
         </Callout>
       </Endpoint>
 
+      <Endpoint
+        id="excluir"
+        method="DELETE"
+        path="/v1/webhook"
+        title="Excluir a configuração"
+        auth="Bearer"
+        scope="webhooks:manage"
+        effect="changes"
+      >
+        <p>Exclui a configuração ativa e encerra as entregas pendentes associadas a ela. Sem corpo.</p>
+        <RequestExample request={requests.webhookDelete} />
+        <p>
+          Sucesso é HTTP <C>204</C>, sem corpo: não tente ler JSON da resposta.
+        </p>
+        <Callout tone="warning" title="Mudança operacional real">
+          <p>
+            <C>PUT</C> e <C>DELETE</C> alteram a entrega em produção. Antes de executar, confirme qual integração usa a
+            configuração atual e como as notificações interrompidas serão conciliadas.
+          </p>
+        </Callout>
+      </Endpoint>
+
       <Section id="assinatura" title="Verificar a assinatura">
-        <p>Cada notificação é assinada com HMAC-SHA256 e chega com três headers:</p>
+        <p>
+          O callback chega com <C>Content-Type: application/json</C>. Capture o corpo original, em bytes, antes de converter
+          o JSON, e use o segredo da configuração do webhook para verificar a assinatura. Cada entrega traz três headers:
+        </p>
         <DocTable
-          columns={["Header", "Conteúdo"]}
+          columns={["Header", "Uso"]}
           code
           rows={[
-            ["X-Webhook-Timestamp", "Timestamp Unix em segundos."],
-            ["X-Webhook-Id", "Identificador da entrega, usado na assinatura e na deduplicação."],
-            ["X-Webhook-Signature", <>Prefixo <C>sha256=</C> seguido do HMAC em hexadecimal.</>],
+            ["X-Webhook-Id", <>Identificador da entrega. Também é o <C>id</C> no topo do JSON.</>],
+            ["X-Webhook-Timestamp", "Timestamp Unix em segundos, referente à tentativa de envio."],
+            ["X-Webhook-Signature", <>Prefixo <C>sha256=</C> seguido do HMAC-SHA256 em hexadecimal.</>],
           ]}
         />
         <Sub>O que entra no HMAC</Sub>
@@ -174,10 +268,40 @@ function verifySignature(rawBody, timestamp, webhookId, signature, secret) {
           O exemplo cobre só a verificação criptográfica. Captura do corpo bruto, validação do timestamp, limite de tamanho e
           persistência ficam a cargo do framework do seu receptor.
         </p>
+        <Sub>Vetor de teste</Sub>
+        <p>
+          Use este vetor fictício para conferir o seu cálculo local. O corpo tem exatamente dois bytes (<C>{"{}"}</C>), sem
+          quebra de linha.
+        </p>
+        <CodeBlock
+          lang="text"
+          title="Vetor de teste · valores fictícios"
+          code={`signingSecret = exemplo-segredo
+timestamp     = 1765713600
+idDaEntrega   = 11111111-1111-4111-8111-111111111111
+corpoOriginal = {}
+
+assinatura    = sha256=fe3ac46598027059830ddcbabdad63091aba9c3565f2ada6bf47291fa6ced310`}
+        />
         <SignatureTool />
       </Section>
 
-      <Section id="receber" title="Aceitar e deduplicar">
+      <Section id="varias-contas" title="Várias contas na mesma URL">
+        <p>
+          Cada configuração de webhook tem o seu próprio segredo. Se várias contas usam a mesma URL:
+        </p>
+        <List
+          items={[
+            <>
+              Nos eventos de movimentação, use <C>data.account</C> como indicação de qual segredo testar.
+            </>,
+            <>Em onboarding, selecione o segredo pela URL ou verifique com os segredos associados a ela.</>,
+            <>Só processe os dados depois de validar a assinatura da integração correspondente.</>,
+          ]}
+        />
+      </Section>
+
+      <Section id="receber" title="Confirmar e deduplicar">
         <List
           items={[
             <>Capture o corpo bruto e valide a assinatura antes de interpretar o JSON.</>,
@@ -187,36 +311,219 @@ function verifySignature(rawBody, timestamp, webhookId, signature, secret) {
             </>,
             <>Grave o <C>X-Webhook-Id</C> em armazenamento com restrição de unicidade.</>,
             <>Aceite de forma durável e responda <C>2xx</C>. Uma duplicata já aceita recebe <C>2xx</C> sem repetir efeitos.</>,
-            <>Processe a regra de negócio de forma idempotente, a partir do estado da transferência.</>,
+            <>Processe a regra de negócio de forma idempotente.</>,
+          ]}
+        />
+        <Sub>Reentregas</Sub>
+        <DocTable
+          columns={["Regra", "Comportamento"]}
+          rows={[
+            ["Quando há nova tentativa", <>Falhas de rede e respostas <C>408</C>, <C>429</C> ou <C>5xx</C>.</>],
+            ["Quantas tentativas", "Até oito no total, com intervalo crescente."],
+            ["O que se mantém", <>O <C>X-Webhook-Id</C> e o corpo são os mesmos em todas as tentativas.</>],
+            ["O que muda", <>O <C>X-Webhook-Timestamp</C> e a assinatura são recalculados a cada tentativa.</>],
           ]}
         />
         <p>
-          Entregas com falha são tentadas até oito vezes. Mantenha a{" "}
-          <Link href="/pix/pagamento/#status">consulta de transferência</Link> como rede de segurança da conciliação.
+          Trate a ordem de chegada como variável. Para reconciliar estados conflitantes, use a consulta de status, como a{" "}
+          <Link href="/pix/pagamento/#status">consulta de transferência</Link>.
         </p>
       </Section>
 
-      <Endpoint
-        id="excluir"
-        method="DELETE"
-        path="/v1/webhook"
-        title="Excluir a configuração"
-        auth="Bearer"
-        scope="webhooks:manage"
-        effect="changes"
-      >
-        <p>Exclui a configuração ativa e encerra as entregas pendentes associadas a ela. Sem corpo.</p>
-        <RequestExample request={requests.webhookDelete} />
+      <Section id="pix-recebido" title="Exemplo: Pix recebido">
         <p>
-          Sucesso é HTTP <C>204</C>, sem corpo: não tente ler JSON da resposta.
+          Este <C>transaction.status_changed</C> confirma um crédito Pix na conta da integração. O campo{" "}
+          <C>data.account</C> identifica a conta que recebe a notificação.
         </p>
-        <Callout tone="warning" title="Mudança operacional real">
+        <CodeBlock
+          lang="json"
+          title="transaction.status_changed · dados fictícios"
+          code={`{
+  "id": "581c5040-450a-38dc-9d1c-01f29af79571",
+  "type": "transaction.status_changed",
+  "occurredAt": "2026-12-14T13:15:00Z",
+  "data": {
+    "id": "TX-EXEMPLO-PIX-IN-001",
+    "direction": "IN",
+    "method": "PIX",
+    "status": "COMPLETED",
+    "amount": 150.75,
+    "currency": "BRL",
+    "account": {
+      "taxNumber": "00000000000000",
+      "ispb": "37753531",
+      "accountBranch": "0001",
+      "accountNumber": "00012345",
+      "accountDigit": "6"
+    },
+    "fromName": "Pessoa Pagadora Exemplo",
+    "fromTaxNumber": "00000000001",
+    "fromBank": "Banco Exemplo",
+    "fromIspb": "00000000",
+    "fromBranch": "0123",
+    "fromAccountNumber": "00045678",
+    "toName": "Empresa Recebedora Exemplo",
+    "toTaxNumber": "00000000000000",
+    "toBank": "Instituição Liquidante Exemplo",
+    "toIspb": "37753531",
+    "toBranch": "0001",
+    "toAccountNumber": "00012345"
+  }
+}`}
+        />
+        <Sub>Como conciliar esse crédito</Sub>
+        <List
+          items={[
+            <>
+              Procure <C>data.id</C>, o identificador da transação no liquidante, no{" "}
+              <Link href="/conta/#extrato">extrato</Link> (<C>GET /v1/statements</C>).
+            </>,
+            <>Use os campos de <C>data.account</C> para escolher a conta quando ela compartilha a URL com outras integrações.</>,
+            <>
+              <C>direction</C> pode ser <C>IN</C> ou <C>OUT</C>. O mesmo tipo de evento pode trazer <C>method</C>{" "}
+              <C>PIX</C>, <C>TED</C>, <C>TEF</C>, <C>REFUND</C> ou <C>FEE</C>.
+            </>,
+            <>
+              <C>status</C> pode ser <C>PROCESSING</C>, <C>COMPLETED</C>, <C>REJECTED</C> ou <C>UNKNOWN</C>.
+            </>,
+          ]}
+        />
+        <Callout title="Pagamentos de QR Code">
           <p>
-            <C>PUT</C> e <C>DELETE</C> alteram a entrega em produção. Antes de executar, confirme qual integração usa a
-            configuração atual e como as notificações interrompidas serão conciliadas.
+            Se o pagamento veio de um <Link href="/pix/recebimento/">QR Code</Link>, o evento confirma a entrada do dinheiro.
+            O payload atual não identifica o QR específico, e a expiração de um QR não gera notificação.
           </p>
         </Callout>
-      </Endpoint>
+      </Section>
+
+      <Section id="pix-enviado" title="Exemplo: Pix enviado">
+        <p>
+          Em <C>pix.transfer.status_changed</C>, <C>data.id</C> identifica a intenção criada na API (o{" "}
+          <C>intent_id</C>). O exemplo abaixo mostra uma transferência concluída.
+        </p>
+        <CodeBlock
+          lang="json"
+          title="pix.transfer.status_changed · dados fictícios"
+          code={`{
+  "id": "fac44926-fdfe-49f3-9e31-85dd6db3c1f4",
+  "type": "pix.transfer.status_changed",
+  "occurredAt": "2026-12-14T13:22:06Z",
+  "data": {
+    "id": "22608af1-c9f4-4bb6-9b3d-32431360281e",
+    "status": "COMPLETED",
+    "amount": 82.4,
+    "currency": "BRL",
+    "idempotencyKey": "PEDIDO-EXEMPLO-082",
+    "providerTransactionId": "TX-EXEMPLO-PIX-OUT-001",
+    "account": {
+      "taxNumber": "00000000000000",
+      "ispb": "37753531",
+      "accountBranch": "0001",
+      "accountNumber": "00012345",
+      "accountDigit": "6"
+    },
+    "fromName": "Empresa Pagadora Exemplo",
+    "fromTaxNumber": "00000000000000",
+    "fromBank": "Instituição Liquidante Exemplo",
+    "fromIspb": "37753531",
+    "fromBranch": "0001",
+    "fromAccountNumber": "00012345",
+    "toName": "Pessoa Beneficiária Exemplo",
+    "toTaxNumber": "00000000002",
+    "toBank": "Banco Exemplo",
+    "toIspb": "00000000",
+    "toBranch": "0456",
+    "toAccountNumber": "00098765"
+  }
+}`}
+        />
+        <Sub>Do pedido ao extrato</Sub>
+        <List
+          items={[
+            <>
+              Use <C>data.idempotencyKey</C> para vincular o evento ao pedido que enviou o header <C>Idempotency-Key</C>. Em
+              confirmações antigas, o campo pode estar ausente.
+            </>,
+            <>
+              <C>data.providerTransactionId</C> permite localizar o lançamento no extrato quando o liquidante já devolveu esse
+              identificador.
+            </>,
+            <>
+              A <Link href="/pix/pagamento/#status">consulta da transferência</Link> (
+              <C>GET /v1/pix/transfers/{"{intent_id}"}</C>) usa <C>data.id</C>. No primeiro <C>PROCESSING</C>, o
+              identificador do liquidante e os dados do beneficiário podem vir como <C>null</C>.
+            </>,
+            <>
+              Os estados finais são <C>COMPLETED</C> e <C>REJECTED</C>.
+            </>,
+          ]}
+        />
+      </Section>
+
+      <Section id="onboarding" title="Exemplo: onboarding">
+        <p>
+          O evento <C>onboarding.status_changed</C> acompanha uma solicitação de abertura de conta feita pela integração de um
+          parceiro. Neste exemplo, a conta foi aprovada.
+        </p>
+        <CodeBlock
+          lang="json"
+          title="onboarding.status_changed · dados fictícios"
+          code={`{
+  "id": "69960605-b99c-4418-95ed-c769c82db99b",
+  "type": "onboarding.status_changed",
+  "occurredAt": "2026-12-14T13:45:00Z",
+  "data": {
+    "id": "49cbe1d9-965b-4a3d-9897-c2fdb91366cb",
+    "status": "ACCOUNT_APPROVED"
+  }
+}`}
+        />
+        <p>
+          Use <C>data.id</C> em <C>GET /v1/onboardings/{"{id}"}</C> para verificar o estado atual da solicitação e obter os
+          dados bancários quando estiverem disponíveis.
+        </p>
+      </Section>
+
+      <Section id="campos" title="Campos para conciliar">
+        <DocTable
+          columns={["Campo", "Qual registro identifica"]}
+          rows={[
+            [<><C>id</C> no topo</>, <>A entrega do webhook. É igual ao <C>X-Webhook-Id</C> e serve para deduplicar reentregas.</>],
+            [
+              <C key="a">data.account</C>,
+              "A conta que recebeu a notificação de movimentação. Identifique-a por ISPB, agência, número e dígito, quando houver.",
+            ],
+            [
+              <C key="i">data.id</C>,
+              <>
+                A transação no liquidante em <C>transaction.status_changed</C>; a intenção Pix em{" "}
+                <C>pix.transfer.status_changed</C>; a solicitação de abertura no evento de onboarding.
+              </>,
+            ],
+            [
+              <C key="k">data.idempotencyKey</C>,
+              "O pedido do integrador para o Pix enviado. Uma mesma operação pode ter mais de um evento de status.",
+            ],
+            [
+              <C key="p">data.providerTransactionId</C>,
+              "A transação no liquidante, para conciliar o Pix enviado com o extrato, quando disponível.",
+            ],
+          ]}
+        />
+        <List
+          items={[
+            <>
+              Nos eventos de movimentação, os campos <C>from*</C> descrevem o pagador e os campos <C>to*</C>, o beneficiário.
+            </>,
+            <>CPF e CNPJ chegam no formato recebido, sem máscara adicional. Dados indisponíveis vêm como <C>null</C>.</>,
+            <>
+              <C>occurredAt</C> é o horário de geração do evento, em UTC. <C>amount</C> é um número na unidade da moeda de{" "}
+              <C>currency</C>: <C>150.75</C> significa R$ 150,75.
+            </>,
+          ]}
+        />
+      </Section>
+
     </DocPage>
   );
 }

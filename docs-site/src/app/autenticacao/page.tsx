@@ -11,7 +11,7 @@ import { requests } from "@docs/content/requests";
 
 export const metadata: Metadata = {
   title: "Credenciais e token",
-  description: "Autenticação OAuth client_credentials, escopos, validade do token e allowlist de IP da API Lottopag.",
+  description: "Como gerar as credenciais no Internet Banking, autenticação OAuth client_credentials, escopos, validade do token e IPs autorizados da API Lottopag.",
 };
 
 const steps: SeqStep[] = [
@@ -25,7 +25,7 @@ const steps: SeqStep[] = [
   },
   {
     from: "app", to: "api", kind: "request", method: "POST", label: "/oauth/token", note: "Basic client_id:client_secret", anchor: "token",
-    detail: "Sua aplicação envia client_id e client_secret em HTTP Basic, com grant_type=client_credentials no corpo form-urlencoded. O IP de saída precisa estar na allowlist.",
+    detail: "Sua aplicação envia client_id e client_secret em HTTP Basic, com grant_type=client_credentials no corpo form-urlencoded. O IP de saída precisa estar entre os IPs cadastrados na credencial.",
   },
   {
     from: "api", to: "app", kind: "response", label: "access_token", note: "válido por 1.800 s", anchor: "token",
@@ -51,26 +51,73 @@ export default function Autenticacao() {
       }
       flow={{ lanes: ["app", "api"], steps, caption: "Sequência de autenticação: health, emissão de token e uso do Bearer." }}
       outline={[
+        { anchor: "obter-credenciais", label: "Obter as credenciais" },
         { anchor: "requisitos", label: "Antes de começar" },
         { anchor: "variaveis", label: "Variáveis dos exemplos" },
         { anchor: "health", label: "Verificar o gateway" },
         { anchor: "token", label: "Emitir token de acesso" },
         { anchor: "escopos", label: "Escopos" },
         { anchor: "validade", label: "Validade e renovação" },
-        { anchor: "allowlist", label: "Allowlist de IP" },
+        { anchor: "allowlist", label: "IPs autorizados" },
         { anchor: "bearer", label: "Usar o token" },
         { anchor: "insomnia", label: "Coleção Insomnia" },
       ]}
     >
+      <Section id="obter-credenciais" title="Obter as credenciais">
+        <p>
+          Gere as credenciais no Internet Banking da Lottopag, logado na conta que será vinculada à sua aplicação. A
+          credencial dá acesso a essa conta.
+        </p>
+        <ol className="step-list">
+          <li>
+            <strong>Verifique a situação da conta.</strong> A emissão está disponível para contas ativas e aprovadas. Tenha
+            o PIN transacional cadastrado para confirmar a geração.
+          </li>
+          <li>
+            <strong>Acesse o Internet Banking da Lottopag.</strong> Faça login na conta que sua aplicação vai consultar ou
+            movimentar pela API.
+          </li>
+          <li>
+            <strong>Abra Configurações.</strong> No menu do Internet Banking, acesse <em>Configurações</em> para ver as
+            opções da conta.
+          </li>
+          <li>
+            <strong>Selecione Credenciais de API.</strong> Na seção <em>Credenciais de API</em>, inicie a emissão de uma
+            credencial para a conta selecionada.
+          </li>
+          <li>
+            <strong>Cadastre os IPs na primeira emissão.</strong> Informe de 1 a 16 IPs públicos de saída dos servidores
+            que vão chamar a API. Adicione cada endereço IPv4 ou IPv6 individualmente. Tanto a emissão do token quanto as
+            chamadas autenticadas devem partir de um dos IPs cadastrados.
+          </li>
+          <li>
+            <strong>Gere e guarde as credenciais.</strong> Confirme com o PIN transacional e salve o <C>Client ID</C> e o{" "}
+            <C>Client Secret</C> em um cofre de segredos.
+          </li>
+        </ol>
+        <Callout tone="warning" title="O Client Secret aparece uma única vez">
+          <p>
+            O <C>Client Secret</C> só é exibido na emissão. Se perder o segredo, gere uma nova credencial e revogue a
+            anterior.
+          </p>
+        </Callout>
+        <p>
+          Próximo passo: no backend da sua aplicação, use o <C>Client ID</C> e o <C>Client Secret</C> em{" "}
+          <a href="#token">POST /oauth/token</a> com HTTP Basic. Depois, envie o <C>access_token</C> como Bearer nas
+          chamadas autenticadas.
+        </p>
+      </Section>
+
       <Section id="requisitos" title="Antes de começar">
         <List
           items={[
             <>
-              Receba <C>client_id</C> e <C>client_secret</C> no credenciamento e confirme qual conta está vinculada à
-              credencial.
+              Gere <C>client_id</C> e <C>client_secret</C> no Internet Banking da Lottopag (veja{" "}
+              <a href="#obter-credenciais">Obter as credenciais</a>) e confirme qual conta está vinculada à credencial.
             </>,
             <>
-              Peça a inclusão do IP de saída da sua aplicação na allowlist. IPv4 e IPv6 são liberados separadamente.
+              Cadastre na credencial os IPs públicos de saída da sua aplicação, em IPv4 ou IPv6. Cada endereço é cadastrado
+              individualmente.
             </>,
             <>Confirme os escopos concedidos à credencial.</>,
             <>Para gerar QR Codes, a conta precisa ter uma chave Pix aleatória cadastrada.</>,
@@ -86,8 +133,8 @@ export default function Autenticacao() {
           conveniência, não variáveis exigidas pelo servidor. A URL base já vem preenchida.
         </p>
         <CodeBlock
-          code={`export CLIENT_ID='<identificador recebido>'
-export CLIENT_SECRET='<segredo recebido>'
+          code={`export CLIENT_ID='<Client ID gerado no Internet Banking>'
+export CLIENT_SECRET='<Client Secret gerado no Internet Banking>'
 # Após autenticar:
 export ACCESS_TOKEN='<access_token retornado>'
 # Após preparar um pagamento:
@@ -144,7 +191,7 @@ export IDEMPOTENCY_KEY='<chave estável deste pagamento>'`}
 }`}
         />
         <p>
-          Credencial incorreta ou IP fora da allowlist retornam <C>401</C> com o erro <C>invalid_client</C>.
+          Credencial incorreta ou IP fora dos cadastrados retornam <C>401</C> com o erro <C>invalid_client</C>.
         </p>
       </Endpoint>
 
@@ -180,10 +227,12 @@ export IDEMPOTENCY_KEY='<chave estável deste pagamento>'`}
         </p>
       </Section>
 
-      <Section id="allowlist" title="Allowlist de IP">
+      <Section id="allowlist" title="IPs autorizados">
         <p>
-          A allowlist vale tanto para a emissão de token quanto para as chamadas autenticadas. Um <C>401 invalid_client</C>{" "}
-          pode significar credencial incorreta <strong className="font-semibold">ou IP não autorizado</strong>.
+          Os IPs autorizados são cadastrados no Internet Banking, na emissão da credencial: de 1 a 16 IPs públicos de saída,
+          cada endereço IPv4 ou IPv6 informado individualmente. A restrição vale tanto para a emissão de token quanto para
+          as chamadas autenticadas. Um <C>401 invalid_client</C> pode significar credencial incorreta{" "}
+          <strong className="font-semibold">ou IP não autorizado</strong>.
         </p>
         <p>
           Confira o IP público efetivo do processo que faz a chamada, considerando NAT, proxy e a família IPv4/IPv6 em uso.
