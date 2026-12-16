@@ -13,7 +13,7 @@ import type { SeqStep } from "@docs/content/flow";
 
 export const metadata: Metadata = {
   title: "Webhooks",
-  description: "Configurar o webhook, eventos disponíveis, assinatura HMAC-SHA256, reentregas e exemplos de payload da API Lottopag.",
+  description: "Configurar o webhook, eventos disponíveis, assinatura HMAC-SHA256, reentregas e exemplos de payload (Pix recebido, enviado, estornado e recusado) da API Lottopag.",
 };
 
 const steps: SeqStep[] = [
@@ -68,6 +68,8 @@ export default function Webhooks() {
         { anchor: "receber", label: "Confirmar e deduplicar" },
         { anchor: "pix-recebido", label: "Exemplo: Pix recebido" },
         { anchor: "pix-enviado", label: "Exemplo: Pix enviado" },
+        { anchor: "pix-estornado", label: "Exemplo: estorno de Pix" },
+        { anchor: "pix-recusado", label: "Exemplo: Pix recusado" },
         { anchor: "onboarding", label: "Exemplo: onboarding" },
         { anchor: "campos", label: "Campos para conciliar" },
       ]}
@@ -94,15 +96,16 @@ export default function Webhooks() {
             [
               <C key="t">transaction.status_changed</C>,
               <>
-                Movimentação identificada na conta, incluindo Pix recebido e movimentações feitas pelo Internet Banking. Veja o{" "}
-                <a href="#pix-recebido">exemplo de Pix recebido</a>.
+                Movimentação identificada na conta, incluindo Pix recebido, estornos e movimentações feitas pelo Internet
+                Banking. Veja os exemplos de <a href="#pix-recebido">Pix recebido</a> e de{" "}
+                <a href="#pix-estornado">estorno</a>.
               </>,
             ],
             [
               <C key="p">pix.transfer.status_changed</C>,
               <>
-                Mudança de status de um Pix enviado pela API, notificada à conta pagadora. Veja o{" "}
-                <a href="#pix-enviado">exemplo de Pix enviado</a>.
+                Mudança de status de um Pix enviado pela API, notificada à conta pagadora. Veja os exemplos de{" "}
+                <a href="#pix-enviado">Pix enviado</a> e de <a href="#pix-recusado">Pix recusado</a>.
               </>,
             ],
             [
@@ -186,7 +189,9 @@ export default function Webhooks() {
         <Callout tone="warning" title="Substituir interrompe entregas pendentes">
           <p>
             Reconfigurar encerra as entregas pendentes da configuração anterior. Prepare e teste o novo receptor antes do{" "}
-            <C>PUT</C> e concilie, pela consulta de transferências, os eventos que deixarão de ser reenviados.
+            <C>PUT</C>. Para conferir as movimentações do período da troca, consulte o{" "}
+            <Link href="/conta/#extrato">extrato</Link>; para pagamentos iniciados pela API, consulte também a{" "}
+            <Link href="/pix/pagamento/#status">transferência</Link>.
           </p>
         </Callout>
       </Endpoint>
@@ -324,16 +329,32 @@ assinatura    = sha256=fe3ac46598027059830ddcbabdad63091aba9c3565f2ada6bf47291fa
             ["O que muda", <>O <C>X-Webhook-Timestamp</C> e a assinatura são recalculados a cada tentativa.</>],
           ]}
         />
+        <Sub>Eventos fora de ordem</Sub>
         <p>
-          Trate a ordem de chegada como variável. Para reconciliar estados conflitantes, use a consulta de status, como a{" "}
-          <Link href="/pix/pagamento/#status">consulta de transferência</Link>.
+          Trate a ordem de chegada como variável e use o identificador do recurso em <C>data.id</C> para reconciliar
+          estados. Um mesmo recurso pode receber mais de um evento, cada um com o seu próprio <C>id</C> no envelope.
         </p>
+        <List
+          items={[
+            <>
+              Se um evento <C>PROCESSING</C> chegar depois de <C>COMPLETED</C> ou <C>REJECTED</C>, preserve o estado final.
+            </>,
+            <>
+              Uma nova notificação pode apenas completar o <C>endToEndId</C> da operação. Atualize os dados pelo{" "}
+              <C>data.id</C> sem lançar o mesmo pagamento duas vezes.
+            </>,
+            <>
+              Em caso de dúvida, consulte o estado atual, como na{" "}
+              <Link href="/pix/pagamento/#status">consulta de transferência</Link>.
+            </>,
+          ]}
+        />
       </Section>
 
       <Section id="pix-recebido" title="Exemplo: Pix recebido">
         <p>
-          Este <C>transaction.status_changed</C> confirma um crédito Pix na conta da integração. O campo{" "}
-          <C>data.account</C> identifica a conta que recebe a notificação.
+          Neste exemplo, <C>transaction.status_changed</C> confirma um crédito Pix na conta identificada por{" "}
+          <C>data.account</C>.
         </p>
         <CodeBlock
           lang="json"
@@ -349,6 +370,9 @@ assinatura    = sha256=fe3ac46598027059830ddcbabdad63091aba9c3565f2ada6bf47291fa
     "status": "COMPLETED",
     "amount": 150.75,
     "currency": "BRL",
+    "rejectionReason": null,
+    "endToEndId": "E3775353120261214131500000000001",
+    "qrCodeId": "qr_demo_dynamic_001",
     "account": {
       "taxNumber": "00000000000000",
       "ispb": "37753531",
@@ -357,7 +381,7 @@ assinatura    = sha256=fe3ac46598027059830ddcbabdad63091aba9c3565f2ada6bf47291fa
       "accountDigit": "6"
     },
     "fromName": "Pessoa Pagadora Exemplo",
-    "fromTaxNumber": "00000000001",
+    "fromTaxNumber": "***123456**",
     "fromBank": "Banco Exemplo",
     "fromIspb": "00000000",
     "fromBranch": "0123",
@@ -371,12 +395,17 @@ assinatura    = sha256=fe3ac46598027059830ddcbabdad63091aba9c3565f2ada6bf47291fa
   }
 }`}
         />
-        <Sub>Como conciliar esse crédito</Sub>
+        <Sub>Conciliar o crédito e o QR</Sub>
         <List
           items={[
             <>
               Procure <C>data.id</C>, o identificador da transação no liquidante, no{" "}
               <Link href="/conta/#extrato">extrato</Link> (<C>GET /v1/statements</C>).
+            </>,
+            <>Quando o liquidante informa o identificador end-to-end do Pix, ele vem em <C>data.endToEndId</C>.</>,
+            <>
+              Quando o crédito está vinculado a um QR salvo na conta, <C>data.qrCodeId</C> tem o mesmo valor do{" "}
+              <C>qrCodeId</C> devolvido por <Link href="/pix/recebimento/#qr-dinamico">POST /v1/pix/qr-codes</Link>.
             </>,
             <>Use os campos de <C>data.account</C> para escolher a conta quando ela compartilha a URL com outras integrações.</>,
             <>
@@ -388,18 +417,19 @@ assinatura    = sha256=fe3ac46598027059830ddcbabdad63091aba9c3565f2ada6bf47291fa
             </>,
           ]}
         />
-        <Callout title="Pagamentos de QR Code">
+        <Callout title="Crédito sem qrCodeId">
           <p>
-            Se o pagamento veio de um <Link href="/pix/recebimento/">QR Code</Link>, o evento confirma a entrada do dinheiro.
-            O payload atual não identifica o QR específico, e a expiração de um QR não gera notificação.
+            Em operações antigas ou sem referência conciliada, <C>data.qrCodeId</C> pode estar ausente. Nesse caso, use a
+            conta e o identificador da transação para conferir o lançamento no extrato. A expiração de um QR não gera
+            notificação.
           </p>
         </Callout>
       </Section>
 
       <Section id="pix-enviado" title="Exemplo: Pix enviado">
         <p>
-          Em <C>pix.transfer.status_changed</C>, <C>data.id</C> identifica a intenção criada na API (o{" "}
-          <C>intent_id</C>). O exemplo abaixo mostra uma transferência concluída.
+          Este <C>pix.transfer.status_changed</C> confirma uma saída iniciada pela API. <C>data.id</C> identifica a
+          intenção criada na API (o <C>intent_id</C>).
         </p>
         <CodeBlock
           lang="json"
@@ -415,6 +445,8 @@ assinatura    = sha256=fe3ac46598027059830ddcbabdad63091aba9c3565f2ada6bf47291fa
     "currency": "BRL",
     "idempotencyKey": "PEDIDO-EXEMPLO-082",
     "providerTransactionId": "TX-EXEMPLO-PIX-OUT-001",
+    "rejectionReason": null,
+    "endToEndId": "E3775353120261214132200000000002",
     "account": {
       "taxNumber": "00000000000000",
       "ispb": "37753531",
@@ -422,14 +454,14 @@ assinatura    = sha256=fe3ac46598027059830ddcbabdad63091aba9c3565f2ada6bf47291fa
       "accountNumber": "00012345",
       "accountDigit": "6"
     },
-    "fromName": "Empresa Pagadora Exemplo",
+    "fromName": "Empresa Recebedora Exemplo",
     "fromTaxNumber": "00000000000000",
     "fromBank": "Instituição Liquidante Exemplo",
     "fromIspb": "37753531",
     "fromBranch": "0001",
     "fromAccountNumber": "00012345",
     "toName": "Pessoa Beneficiária Exemplo",
-    "toTaxNumber": "00000000002",
+    "toTaxNumber": "***654321**",
     "toBank": "Banco Exemplo",
     "toIspb": "00000000",
     "toBranch": "0456",
@@ -454,7 +486,131 @@ assinatura    = sha256=fe3ac46598027059830ddcbabdad63091aba9c3565f2ada6bf47291fa
               identificador do liquidante e os dados do beneficiário podem vir como <C>null</C>.
             </>,
             <>
+              Se o end-to-end chegar depois do status final, outro evento pode trazer o mesmo <C>data.id</C> e o mesmo
+              status, com novo <C>id</C> de envelope e <C>data.endToEndId</C> preenchido.
+            </>,
+            <>
               Os estados finais são <C>COMPLETED</C> e <C>REJECTED</C>.
+            </>,
+          ]}
+        />
+      </Section>
+
+      <Section id="pix-estornado" title="Exemplo: estorno de Pix">
+        <p>
+          A empresa devolveu o Pix de R$ 150,75 do <a href="#pix-recebido">exemplo de Pix recebido</a>. O evento informa a
+          saída da conta da empresa e identifica o Pix de origem.
+        </p>
+        <CodeBlock
+          lang="json"
+          title="transaction.status_changed · estorno · dados fictícios"
+          code={`{
+  "id": "1d491937-7f31-3503-9d05-7731f9bcb09d",
+  "type": "transaction.status_changed",
+  "occurredAt": "2026-12-14T14:25:00Z",
+  "data": {
+    "id": "RF-EXEMPLO-PIX-IN-001",
+    "direction": "OUT",
+    "method": "REFUND",
+    "status": "COMPLETED",
+    "amount": 150.75,
+    "currency": "BRL",
+    "rejectionReason": null,
+    "originalTransactionId": "TX-EXEMPLO-PIX-IN-001",
+    "originalSettlementId": "E3775353120261214131500000000001",
+    "account": {
+      "taxNumber": "00000000000000",
+      "ispb": "37753531",
+      "accountBranch": "0001",
+      "accountNumber": "00012345",
+      "accountDigit": "6"
+    },
+    "fromName": "Empresa Recebedora Exemplo",
+    "fromTaxNumber": "00000000000000",
+    "fromBank": "Instituição Liquidante Exemplo",
+    "fromIspb": "37753531",
+    "fromBranch": "0001",
+    "fromAccountNumber": "00012345",
+    "toName": "Pessoa Pagadora Exemplo",
+    "toTaxNumber": "***123456**",
+    "toBank": "Banco Exemplo",
+    "toIspb": "00000000",
+    "toBranch": "0123",
+    "toAccountNumber": "00045678"
+  }
+}`}
+        />
+        <Sub>Vincular a devolução ao Pix recebido</Sub>
+        <DocTable
+          columns={["Campo", "Uso"]}
+          rows={[
+            [<C key="i">data.id</C>, "Identifica o lançamento da devolução no extrato."],
+            [<C key="o">data.originalTransactionId</C>, <>Corresponde ao <C>data.id</C> do Pix recebido.</>],
+            [<C key="s">data.originalSettlementId</C>, <>Corresponde ao <C>data.endToEndId</C> do Pix original.</>],
+          ]}
+        />
+        <p>
+          Os identificadores do Pix de origem são opcionais: vêm quando o banco fornece essas referências. Guarde a devolução
+          como um lançamento próprio.
+        </p>
+      </Section>
+
+      <Section id="pix-recusado" title="Exemplo: Pix recusado">
+        <p>
+          Quando o banco recusa ou cancela o Pix enviado pela API, a integração recebe o status <C>REJECTED</C>. Neste
+          exemplo, o banco informou o motivo em <C>data.rejectionReason</C>.
+        </p>
+        <CodeBlock
+          lang="json"
+          title="pix.transfer.status_changed · recusa · dados fictícios"
+          code={`{
+  "id": "2ef0bf05-7fc6-4517-a9f5-24be92a3c83d",
+  "type": "pix.transfer.status_changed",
+  "occurredAt": "2026-12-14T14:30:00Z",
+  "data": {
+    "id": "117ac6ba-aa6f-4fd0-ac99-8e67707f98e5",
+    "status": "REJECTED",
+    "amount": 75,
+    "currency": "BRL",
+    "idempotencyKey": "PEDIDO-EXEMPLO-075",
+    "providerTransactionId": "TX-EXEMPLO-PIX-OUT-002",
+    "rejectionReason": "Saldo insuficiente.",
+    "account": {
+      "taxNumber": "00000000000000",
+      "ispb": "37753531",
+      "accountBranch": "0001",
+      "accountNumber": "00012345",
+      "accountDigit": "6"
+    },
+    "fromName": "Empresa Recebedora Exemplo",
+    "fromTaxNumber": "00000000000000",
+    "fromBank": "Instituição Liquidante Exemplo",
+    "fromIspb": "37753531",
+    "fromBranch": "0001",
+    "fromAccountNumber": "00012345",
+    "toName": "Pessoa Beneficiária Exemplo",
+    "toTaxNumber": "***654321**",
+    "toBank": "Banco Exemplo",
+    "toIspb": "00000000",
+    "toBranch": "0456",
+    "toAccountNumber": "00098765"
+  }
+}`}
+        />
+        <Sub>Tratar a recusa</Sub>
+        <List
+          items={[
+            <>
+              Use <C>data.id</C> para localizar a intenção de pagamento e <C>data.idempotencyKey</C> para associá-la ao pedido
+              original.
+            </>,
+            <>
+              <C>REJECTED</C> encerra a operação. Se o motivo não estiver disponível, <C>rejectionReason</C> vem{" "}
+              <C>null</C>.
+            </>,
+            <>
+              Para conferir o estado, consulte <Link href="/pix/pagamento/#status">GET /v1/pix/transfers/{"{intent_id}"}</Link>{" "}
+              com o valor de <C>data.id</C>. Use o <C>id</C> do envelope para identificar notificações repetidas.
             </>,
           ]}
         />
@@ -488,7 +644,7 @@ assinatura    = sha256=fe3ac46598027059830ddcbabdad63091aba9c3565f2ada6bf47291fa
         <DocTable
           columns={["Campo", "Qual registro identifica"]}
           rows={[
-            [<><C>id</C> no topo</>, <>A entrega do webhook. É igual ao <C>X-Webhook-Id</C> e serve para deduplicar reentregas.</>],
+            [<><C>id</C> no envelope e <C>X-Webhook-Id</C></>, "Identificam o evento e permanecem estáveis em cada reentrega. Servem para deduplicar."],
             [
               <C key="a">data.account</C>,
               "A conta que recebeu a notificação de movimentação. Identifique-a por ISPB, agência, número e dígito, quando houver.",
@@ -499,6 +655,16 @@ assinatura    = sha256=fe3ac46598027059830ddcbabdad63091aba9c3565f2ada6bf47291fa
                 A transação no liquidante em <C>transaction.status_changed</C>; a intenção Pix em{" "}
                 <C>pix.transfer.status_changed</C>; a solicitação de abertura no evento de onboarding.
               </>,
+            ],
+            [<C key="e">data.endToEndId</C>, "Identificador end-to-end do Pix, quando informado em formato válido."],
+            [<C key="r">data.rejectionReason</C>, <>Motivo da recusa informado pelo banco, ou <C>null</C> se indisponível.</>],
+            [
+              <C key="q">data.qrCodeId</C>,
+              <>No Pix recebido, o <C>qrCodeId</C> do QR salvo na conta, quando o crédito está vinculado a ele.</>,
+            ],
+            [
+              <><C>data.originalTransactionId</C> e <C>data.originalSettlementId</C></>,
+              <>No estorno, o <C>data.id</C> e o <C>endToEndId</C> do Pix de origem, quando o banco os fornece.</>,
             ],
             [
               <C key="k">data.idempotencyKey</C>,
@@ -515,7 +681,17 @@ assinatura    = sha256=fe3ac46598027059830ddcbabdad63091aba9c3565f2ada6bf47291fa
             <>
               Nos eventos de movimentação, os campos <C>from*</C> descrevem o pagador e os campos <C>to*</C>, o beneficiário.
             </>,
-            <>CPF e CNPJ chegam no formato recebido, sem máscara adicional. Dados indisponíveis vêm como <C>null</C>.</>,
+            <>
+              Os documentos seguem o formato do liquidante e podem vir mascarados (por exemplo, <C>***123456**</C>). Só o CPF
+              do pagador pode ser completado, e apenas se pelo menos seis dígitos visíveis conferirem, na posição certa, com
+              um CPF cadastrado válido.
+            </>,
+            <>
+              No Pix recebido, a conta pagadora precisa ser identificada sem ambiguidade pelo ISPB, agência e conta. No Pix
+              enviado, a conta vinculada é usada quando os dados bancários são compatíveis; se o pagador vier sem documento,
+              entra o documento cadastrado. Em caso de divergência, o dado recebido é preservado.
+            </>,
+            <>Dados indisponíveis vêm como <C>null</C>.</>,
             <>
               <C>occurredAt</C> é o horário de geração do evento, em UTC. <C>amount</C> é um número na unidade da moeda de{" "}
               <C>currency</C>: <C>150.75</C> significa R$ 150,75.

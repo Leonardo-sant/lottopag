@@ -33,7 +33,8 @@ export const requests = {
     comment: "Troque o UUID do exemplo pela chave aleatória da própria conta.",
   },
   qrStatic: { method: "POST", path: "/v1/pix/qr-codes", auth: "bearer", json: "{}" },
-  qrDynamic: { method: "POST", path: "/v1/pix/qr-codes", auth: "bearer", json: '{"amount":10.0}' },
+  qrDynamic: { method: "POST", path: "/v1/pix/qr-codes", auth: "bearer", json: '{"amount":10.00}' },
+  pixLimits: { method: "GET", path: "/v1/pix/limits", auth: "bearer" },
   intentKey: {
     method: "POST",
     path: "/v1/pix/intents",

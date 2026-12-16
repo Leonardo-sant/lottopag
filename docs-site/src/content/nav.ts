@@ -1,12 +1,12 @@
 /**
  * Navegação, índice de busca e dados globais da documentação.
- * Fonte do conteúdo: guia "LPAG External Banking API" (versão 1.0, 01/12/2026, complementos de 03/12 e 14/12/2026).
+ * Fonte do conteúdo: guia "LPAG External Banking API", edição de 16/12/2026.
  */
 
 export const docsMeta = {
   product: "API Lottopag",
   version: "1.0",
-  updated: "14 de dezembro de 2026",
+  updated: "16 de dezembro de 2026",
   baseUrl: "https://lpag-external-api.bskpay.com.br",
   siteUrl: "https://lottopag.com",
 } as const;
@@ -102,10 +102,11 @@ export const navGroups: NavGroup[] = [
       {
         href: "/pix/pagamento/",
         title: "Pagamento Pix",
-        description: "Preparar, revisar, confirmar e acompanhar uma transferência Pix.",
+        description: "Preparar, revisar, consultar limites, confirmar e acompanhar uma transferência Pix.",
         endpoints: [
           { method: "POST", path: "/v1/pix/intents", anchor: "preparar-chave", label: "Preparar por chave Pix" },
           { method: "POST", path: "/v1/pix/intents", anchor: "preparar-copia-e-cola", label: "Preparar por copia e cola" },
+          { method: "GET", path: "/v1/pix/limits", anchor: "limites", label: "Consultar limites Pix" },
           { method: "POST", path: "/v1/pix/intents/{intent_id}/confirm", anchor: "confirmar", label: "Confirmar a intenção" },
           { method: "GET", path: "/v1/pix/transfers/{intent_id}", anchor: "status", label: "Consultar a transferência" },
         ],
@@ -133,6 +134,8 @@ export const navGroups: NavGroup[] = [
           { anchor: "receber", label: "Confirmar, deduplicar e reentregas" },
           { anchor: "pix-recebido", label: "Exemplo: Pix recebido (transaction.status_changed)" },
           { anchor: "pix-enviado", label: "Exemplo: Pix enviado (pix.transfer.status_changed)" },
+          { anchor: "pix-estornado", label: "Exemplo: estorno de Pix (REFUND)" },
+          { anchor: "pix-recusado", label: "Exemplo: Pix recusado (REJECTED, rejectionReason)" },
           { anchor: "onboarding", label: "Exemplo: onboarding.status_changed" },
           { anchor: "campos", label: "Campos para conciliar eventos" },
         ],
@@ -201,7 +204,7 @@ export const navGroups: NavGroup[] = [
       {
         href: "/referencia/",
         title: "Todas as rotas",
-        description: "As 14 operações da API com método, escopo e link para o fluxo.",
+        description: "As 15 operações da API com método, escopo e link para o fluxo.",
       },
     ],
   },

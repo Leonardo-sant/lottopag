@@ -13,7 +13,7 @@ import type { SeqStep } from "@docs/content/flow";
 
 export const metadata: Metadata = {
   title: "Pagamento Pix",
-  description: "Preparar, revisar, confirmar e acompanhar transferências Pix na API Lottopag.",
+  description: "Preparar, revisar, consultar limites, confirmar e acompanhar transferências Pix na API Lottopag.",
 };
 
 const steps: SeqStep[] = [
@@ -25,6 +25,12 @@ const steps: SeqStep[] = [
   },
   { from: "app", to: "app", kind: "action", label: "Revisar destinatário, valor e expiresAt", anchor: "revisar",
     detail: "Antes de confirmar, confira quem recebe, o valor e se expiresAt ainda não passou. READY não é autorização para pagar.",
+  },
+  { from: "app", to: "api", kind: "request", method: "GET", label: "/v1/pix/limits", note: "pix:read", anchor: "limites",
+    detail: "Consulte os limites antes de confirmar: teto por transferência, quanto resta no dia e os limites diurno e noturno da conta.",
+  },
+  { from: "api", to: "app", kind: "response", label: "maxPerTransfer · dailyRemaining", anchor: "limites",
+    detail: "A API devolve os tetos da integração, o consumo do dia e os limites da conta, em reais.",
   },
   { from: "app", to: "api", kind: "request", method: "POST", label: "/v1/pix/intents/{id}/confirm", note: "Idempotency-Key", anchor: "confirmar",
     detail: "A confirmação efetiva a transferência. Vai com o intent_id no caminho e uma Idempotency-Key estável para este pagamento.",
@@ -57,13 +63,14 @@ export default function Pagamento() {
       flow={{
         lanes: ["app", "api", "hook"],
         steps,
-        caption: "Sequência de pagamento Pix: preparar, revisar, confirmar, notificar e consultar.",
+        caption: "Sequência de pagamento Pix: preparar, revisar, consultar limites, confirmar, notificar e consultar.",
       }}
       outline={[
         { anchor: "ciclo", label: "Estados do pagamento" },
         { anchor: "preparar-chave", label: "Preparar por chave Pix" },
         { anchor: "preparar-copia-e-cola", label: "Preparar por copia e cola" },
         { anchor: "revisar", label: "Revisar antes de confirmar" },
+        { anchor: "limites", label: "Consultar limites Pix" },
         { anchor: "confirmar", label: "Confirmar a intenção" },
         { anchor: "idempotencia", label: "Idempotency-Key" },
         { anchor: "status", label: "Consultar a transferência" },
@@ -170,6 +177,10 @@ export default function Pagamento() {
             <>Compare o <C>recipient</C> retornado com quem deveria receber.</>,
             <>Confira <C>amount</C> e <C>currency</C>; não reaproveite valores de uma intenção anterior.</>,
             <>Confirme que <C>expiresAt</C> ainda não passou.</>,
+            <>
+              Confira em <a href="#limites">GET /v1/pix/limits</a> se o valor cabe no teto por transferência e no que resta
+              do dia.
+            </>,
           ]}
         />
         <Callout tone="money" title="Não confirme automaticamente">
@@ -179,6 +190,59 @@ export default function Pagamento() {
           </p>
         </Callout>
       </Section>
+
+      <Endpoint
+        id="limites"
+        method="GET"
+        path="/v1/pix/limits"
+        title="Consultar limites Pix"
+        auth="Bearer"
+        scope="pix:read"
+        effect="read"
+      >
+        <p>
+          Consulta os tetos da integração e os limites Pix da conta vinculada ao token. Sem corpo e sem parâmetros. Chame a
+          partir de um IP autorizado, antes de confirmar um pagamento.
+        </p>
+        <RequestExample request={requests.pixLimits} />
+        <CodeBlock
+          lang="json"
+          title="Resposta · 200 · valores fictícios"
+          code={`{
+  "currency": "BRL",
+  "maxPerTransfer": 5000,
+  "dailyLimit": 10000,
+  "dailyUsed": 2500,
+  "dailyRemaining": 7500,
+  "dailyResetsAt": "2026-12-17T03:00:00Z",
+  "accountLimits": {
+    "daytime": 5000,
+    "nighttime": 1000,
+    "sameHolder": null
+  }
+}`}
+        />
+        <Sub>Campos da resposta</Sub>
+        <DocTable
+          columns={["Campo", "Interpretação"]}
+          rows={[
+            [<C key="m">maxPerTransfer</C>, "Teto por transferência na integração, em reais."],
+            [<><C>dailyLimit</C> e <C>dailyRemaining</C></>, "Teto diário da integração e valor que ainda resta no dia, em reais."],
+            [<C key="u">dailyUsed</C>, "Soma das confirmações do dia pela API, incluindo as pendentes e as recusadas depois de confirmadas."],
+            [<C key="r">dailyResetsAt</C>, <>Próximo reinício da contagem, à meia-noite de <C>America/Sao_Paulo</C>, exibido em UTC.</>],
+            [<C key="d">accountLimits.daytime</C>, "Limite da conta no período diurno."],
+            [<C key="n">accountLimits.nighttime</C>, "Limite da conta no período noturno."],
+            [<C key="s">accountLimits.sameHolder</C>, "Limite da conta para transferências de mesma titularidade."],
+          ]}
+        />
+        <p>
+          No exemplo, restam R$ 7.500,00 no dia, o teto por transferência é de R$ 5.000,00 e o limite noturno da conta é de
+          R$ 1.000,00. Um campo <C>null</C> em <C>accountLimits</C> indica que o banco não informou aquele valor.
+        </p>
+        <p>
+          Se os tetos da integração estiverem desabilitados, a API responde HTTP <C>503</C>.
+        </p>
+      </Endpoint>
 
       <Endpoint
         id="confirmar"
@@ -253,7 +317,7 @@ export default function Pagamento() {
             ["id", "Identificador da transferência."],
             ["amount / currency", "Valor e moeda da operação."],
             ["status", <><C>PROCESSING</C> é não final; <C>COMPLETED</C> e <C>REJECTED</C> são terminais.</>],
-            ["providerTransactionId", "Identificador da transação no provedor, quando disponível. Pode não vir em todos os estados."],
+            ["providerTransactionId", "Identificador da transação no liquidante, quando disponível. Pode não vir em todos os estados."],
           ]}
         />
         <p>
@@ -278,6 +342,15 @@ export default function Pagamento() {
             <>
               Use <C>providerTransactionId</C> para localizar o lançamento no <Link href="/conta/#extrato">extrato</Link>. No
               primeiro <C>PROCESSING</C>, ele e os dados do beneficiário podem vir como <C>null</C>.
+            </>,
+            <>
+              Se um <C>PROCESSING</C> chegar depois de <C>COMPLETED</C> ou <C>REJECTED</C>, preserve o estado final. Um evento
+              posterior com o mesmo <C>data.id</C> e o mesmo status pode apenas completar o <C>endToEndId</C>: atualize os
+              dados sem lançar o pagamento duas vezes.
+            </>,
+            <>
+              Em <C>REJECTED</C>, o motivo vem em <C>data.rejectionReason</C>, ou <C>null</C> se o banco não informar. Veja o{" "}
+              <Link href="/webhooks/#pix-recusado">exemplo de Pix recusado</Link>.
             </>,
             <>Não presuma ordem de entrega dos webhooks. Em dúvida, consulte o estado atual.</>,
             <>Não converta tempo decorrido em <C>REJECTED</C> por conta própria.</>,

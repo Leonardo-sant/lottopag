@@ -7,7 +7,7 @@ import type { Method } from "@docs/content/nav";
 
 export const metadata: Metadata = {
   title: "Todas as rotas",
-  description: "Referência das 14 operações da API Lottopag com método, escopo e efeito.",
+  description: "Referência das 15 operações da API Lottopag com método, escopo e efeito.",
 };
 
 const ops: { method: Method; path: string; title: string; scope: string; effect: string; href: string }[] = [
@@ -20,6 +20,7 @@ const ops: { method: Method; path: string; title: string; scope: string; effect:
   { method: "DELETE", path: "/v1/pix/keys/{key}", title: "Excluir chave aleatória", scope: "pix:write", effect: "Exclui chave", href: "/pix/recebimento/#excluir-chave" },
   { method: "POST", path: "/v1/pix/qr-codes", title: "Criar QR estático ou dinâmico", scope: "pix:write", effect: "Cria QR", href: "/pix/recebimento/#qr-estatico" },
   { method: "POST", path: "/v1/pix/intents", title: "Preparar pagamento Pix", scope: "pix:write", effect: "Prepara, sem enviar", href: "/pix/pagamento/#preparar-chave" },
+  { method: "GET", path: "/v1/pix/limits", title: "Consultar limites Pix", scope: "pix:read", effect: "Leitura", href: "/pix/pagamento/#limites" },
   { method: "POST", path: "/v1/pix/intents/{intent_id}/confirm", title: "Confirmar a intenção", scope: "pix:write", effect: "Envia dinheiro", href: "/pix/pagamento/#confirmar" },
   { method: "GET", path: "/v1/pix/transfers/{intent_id}", title: "Consultar a transferência", scope: "pix:read", effect: "Leitura", href: "/pix/pagamento/#status" },
   { method: "GET", path: "/v1/webhook", title: "Consultar o webhook", scope: "webhooks:manage", effect: "Leitura", href: "/webhooks/#consultar" },
@@ -34,7 +35,7 @@ export default function Referencia() {
       title="Todas as rotas"
       lead={
         <p>
-          As catorze operações da API em uma lista, na ordem do ciclo de integração. Cada linha leva à documentação completa
+          As quinze operações da API em uma lista, na ordem do ciclo de integração. Cada linha leva à documentação completa
           dentro do fluxo.
         </p>
       }

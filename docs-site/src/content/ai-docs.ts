@@ -17,7 +17,7 @@ export const aiPages: AiPage[] = [
     href: "/",
     slug: "visao-geral",
     title: "Visão geral",
-    summary: "URL base, caminho da integração, mapa das 14 operações e segurança das credenciais.",
+    summary: "URL base, caminho da integração, mapa das 15 operações e segurança das credenciais.",
     markdown: `# API Lottopag: visão geral
 
 API externa da Lottopag para a conta vinculada à credencial: saldo, extrato, chaves Pix, QR Codes, pagamentos Pix em duas etapas e notificações por webhook.
@@ -40,6 +40,7 @@ API externa da Lottopag para a conta vinculada à credencial: saldo, extrato, ch
 | Conta | \`GET /v1/balance\`, \`GET /v1/statements\` |
 | Pix de recebimento | \`GET /v1/pix/keys\`, \`POST /v1/pix/keys\`, \`DELETE /v1/pix/keys/{key}\`, \`POST /v1/pix/qr-codes\` |
 | Pix de pagamento | \`POST /v1/pix/intents\`, \`POST /v1/pix/intents/{intent_id}/confirm\`, \`GET /v1/pix/transfers/{intent_id}\` |
+| Limites Pix | \`GET /v1/pix/limits\` |
 | Webhooks | \`GET\`, \`PUT\` e \`DELETE /v1/webhook\` |
 
 ## Segurança
@@ -101,7 +102,7 @@ Credencial incorreta ou IP fora dos cadastrados: \`401\` com erro \`invalid_clie
 |---|---|
 | \`balance:read\` | Consultar o saldo |
 | \`statements:read\` | Consultar o extrato |
-| \`pix:read\` | Listar chaves Pix e consultar status de transferências |
+| \`pix:read\` | Listar chaves Pix, consultar limites Pix e consultar status de transferências |
 | \`pix:write\` | Criar e excluir chaves aleatórias, criar QR Codes, preparar e confirmar pagamentos Pix |
 | \`webhooks:manage\` | Consultar, configurar, substituir e excluir o webhook |
 
@@ -226,20 +227,20 @@ Escopo \`pix:write\`.
 - Não idempotente; não há \`Idempotency-Key\` nesta rota.
 - Envie apenas \`amount\`: \`expiresIn\`, \`pixKey\`, \`description\` e \`payer\` não fazem parte do contrato.
 
-Resposta: \`copyPaste\` (código para o pagador), \`qrCodeId\`, \`type\` = \`DYNAMIC\`.
+Resposta: \`copyPaste\` (código para o pagador), \`qrCodeId\` (guarde com a referência da cobrança), \`type\` = \`DYNAMIC\`.
 
 ## Criação não idempotente
 Em timeout, o QR pode já ter sido criado. Não repita às cegas; registre a operação e trate com a Lottopag.
 
 ## Conciliar
-Criar o QR não comprova pagamento. A entrada do dinheiro chega pelo webhook \`transaction.status_changed\` (\`direction\` \`IN\`, \`method\` \`PIX\`, \`status\` \`COMPLETED\`); procure o \`data.id\` do evento no extrato. O payload não identifica o QR pago, e a expiração de um QR não gera notificação. \`pix.transfer.status_changed\` e \`GET /v1/pix/transfers/{intent_id}\` são do fluxo de pagamento enviado, não de recebimento.
+Criar o QR não comprova pagamento. A entrada do dinheiro chega pelo webhook \`transaction.status_changed\` (\`direction\` \`IN\`, \`method\` \`PIX\`, \`status\` \`COMPLETED\`); procure o \`data.id\` do evento no extrato. Se o crédito estiver vinculado a um QR salvo, \`data.qrCodeId\` repete o \`qrCodeId\` da criação (guarde-o com a referência da cobrança); em operações antigas ou sem referência conciliada ele pode faltar, e aí concilie pelo identificador e pelos dados da movimentação. A expiração de um QR não gera notificação. \`pix.transfer.status_changed\` e \`GET /v1/pix/transfers/{intent_id}\` são do fluxo de pagamento enviado, não de recebimento.
 `,
   },
   {
     href: "/pix/pagamento/",
     slug: "pix-pagamento",
     title: "Pagamento Pix",
-    summary: "Preparar intenção, revisar, confirmar com Idempotency-Key (dinheiro real) e consultar status.",
+    summary: "Preparar intenção, revisar, consultar limites, confirmar com Idempotency-Key (dinheiro real) e consultar status.",
     markdown: `# Pagamento Pix
 
 Duas etapas: preparar a intenção (não envia dinheiro) e confirmar (efetiva a transferência). Depois, acompanhe por consulta e webhook.
@@ -272,7 +273,28 @@ Não envie \`key\`/\`keyType\` junto com \`copyPaste\`. Revise o valor retornado
 - Compare \`recipient\` com quem deveria receber.
 - Confira \`amount\` e \`currency\`.
 - Confirme que \`expiresAt\` não passou.
+- Confira em \`GET /v1/pix/limits\` se o valor cabe no teto por transferência e no restante do dia.
 - \`READY\` não é autorização para pagar.
+
+## GET /v1/pix/limits
+Escopo \`pix:read\`, de IP autorizado. Sem corpo nem parâmetros; a conta vem do token. Consulte antes de confirmar.
+
+\`\`\`bash
+curl --request GET "${B}/v1/pix/limits" \\
+  --header "Authorization: Bearer $ACCESS_TOKEN"
+\`\`\`
+
+HTTP 200 (fictício): \`{"currency":"BRL","maxPerTransfer":5000,"dailyLimit":10000,"dailyUsed":2500,"dailyRemaining":7500,"dailyResetsAt":"2026-12-17T03:00:00Z","accountLimits":{"daytime":5000,"nighttime":1000,"sameHolder":null}}\`
+
+| Campo | Interpretação |
+|---|---|
+| \`maxPerTransfer\` | Teto por transferência na integração, em reais |
+| \`dailyLimit\` / \`dailyRemaining\` | Teto diário da integração e quanto resta no dia, em reais |
+| \`dailyUsed\` | Confirmações do dia pela API, incluindo pendentes e recusadas após confirmar |
+| \`dailyResetsAt\` | Próximo reinício, à meia-noite de America/Sao_Paulo, em UTC |
+| \`accountLimits.daytime\` / \`.nighttime\` / \`.sameHolder\` | Limites da conta: diurno, noturno e mesma titularidade |
+
+\`null\` em \`accountLimits\` = o banco não informou o valor. Tetos da integração desabilitados: HTTP 503.
 
 ## POST /v1/pix/intents/{intent_id}/confirm (ENVIA DINHEIRO REAL)
 Escopo \`pix:write\`.
@@ -300,6 +322,8 @@ Escopo \`pix:read\`. Para intenções já confirmadas. Campos: \`id\`, \`amount\
 - \`PROCESSING\`: mantenha pendente.
 - \`COMPLETED\`/\`REJECTED\`: registre o desfecho e o \`providerTransactionId\`.
 - Não presuma ordem dos webhooks; em dúvida, consulte o estado atual.
+- \`PROCESSING\` depois de \`COMPLETED\`/\`REJECTED\`: preserve o estado final. Um evento posterior com o mesmo \`data.id\` e status pode só completar o \`endToEndId\`.
+- Em \`REJECTED\`, o motivo vem em \`data.rejectionReason\` do webhook (\`null\` se indisponível).
 - Não converta tempo decorrido em \`REJECTED\`.
 `,
   },
@@ -358,7 +382,7 @@ assinatura    = sha256=fe3ac46598027059830ddcbabdad63091aba9c3565f2ada6bf47291fa
 
 Várias contas na mesma URL: cada configuração tem seu segredo. Em movimentações, use \`data.account\` para escolher o segredo; em onboarding, selecione pela URL ou teste os segredos associados a ela. Processe só depois de validar.
 
-Reentregas: falhas de rede e respostas 408, 429 ou 5xx geram novas tentativas, até oito no total, com intervalo crescente. \`X-Webhook-Id\` e corpo se mantêm; timestamp e assinatura são recalculados. A ordem de chegada varia.
+Reentregas: falhas de rede e respostas 408, 429 ou 5xx geram novas tentativas, até oito no total, com intervalo crescente. \`X-Webhook-Id\` e corpo se mantêm; timestamp e assinatura são recalculados. A ordem de chegada varia: reconcilie por \`data.id\` (um recurso pode ter vários eventos, cada um com seu \`id\` de envelope); preserve estados finais se um \`PROCESSING\` chegar depois.
 
 \`\`\`js
 import { createHmac, timingSafeEqual } from 'node:crypto';
@@ -385,19 +409,35 @@ Exclui a configuração ativa e encerra entregas pendentes. Sucesso: HTTP \`204\
 
 ## Exemplo: Pix recebido (transaction.status_changed, dados fictícios)
 \`\`\`json
-{"id":"581c5040-450a-38dc-9d1c-01f29af79571","type":"transaction.status_changed","occurredAt":"2026-12-14T13:15:00Z","data":{"id":"TX-EXEMPLO-PIX-IN-001","direction":"IN","method":"PIX","status":"COMPLETED","amount":150.75,"currency":"BRL","account":{"taxNumber":"00000000000000","ispb":"37753531","accountBranch":"0001","accountNumber":"00012345","accountDigit":"6"},"fromName":"Pessoa Pagadora Exemplo","fromTaxNumber":"00000000001","fromBank":"Banco Exemplo","fromIspb":"00000000","fromBranch":"0123","fromAccountNumber":"00045678","toName":"Empresa Recebedora Exemplo","toTaxNumber":"00000000000000","toBank":"Instituição Liquidante Exemplo","toIspb":"37753531","toBranch":"0001","toAccountNumber":"00012345"}}
+{"id":"581c5040-450a-38dc-9d1c-01f29af79571","type":"transaction.status_changed","occurredAt":"2026-12-14T13:15:00Z","data":{"id":"TX-EXEMPLO-PIX-IN-001","direction":"IN","method":"PIX","status":"COMPLETED","amount":150.75,"currency":"BRL","rejectionReason":null,"endToEndId":"E3775353120261214131500000000001","qrCodeId":"qr_demo_dynamic_001","account":{"taxNumber":"00000000000000","ispb":"37753531","accountBranch":"0001","accountNumber":"00012345","accountDigit":"6"},"fromName":"Pessoa Pagadora Exemplo","fromTaxNumber":"***123456**","fromBank":"Banco Exemplo","fromIspb":"00000000","fromBranch":"0123","fromAccountNumber":"00045678","toName":"Empresa Recebedora Exemplo","toTaxNumber":"00000000000000","toBank":"Instituição Liquidante Exemplo","toIspb":"37753531","toBranch":"0001","toAccountNumber":"00012345"}}
 \`\`\`
 - Concilie procurando \`data.id\` (transação no liquidante) em \`GET /v1/statements\`.
 - \`direction\`: \`IN\` ou \`OUT\`. \`method\`: \`PIX\`, \`TED\`, \`TEF\`, \`REFUND\` ou \`FEE\`. \`status\`: \`PROCESSING\`, \`COMPLETED\`, \`REJECTED\` ou \`UNKNOWN\`.
-- Pagamento de QR Code: o evento confirma a entrada, mas não identifica o QR; expiração de QR não notifica.
+- \`data.endToEndId\`: identificador end-to-end, quando informado pelo liquidante.
+- \`data.qrCodeId\`: igual ao \`qrCodeId\` de \`POST /v1/pix/qr-codes\` quando o crédito está vinculado a um QR salvo; pode faltar em operações antigas ou sem referência conciliada. Expiração de QR não notifica.
 
 ## Exemplo: Pix enviado (pix.transfer.status_changed, dados fictícios)
 \`\`\`json
-{"id":"fac44926-fdfe-49f3-9e31-85dd6db3c1f4","type":"pix.transfer.status_changed","occurredAt":"2026-12-14T13:22:06Z","data":{"id":"22608af1-c9f4-4bb6-9b3d-32431360281e","status":"COMPLETED","amount":82.4,"currency":"BRL","idempotencyKey":"PEDIDO-EXEMPLO-082","providerTransactionId":"TX-EXEMPLO-PIX-OUT-001","account":{"taxNumber":"00000000000000","ispb":"37753531","accountBranch":"0001","accountNumber":"00012345","accountDigit":"6"},"fromName":"Empresa Pagadora Exemplo","fromTaxNumber":"00000000000000","fromBank":"Instituição Liquidante Exemplo","fromIspb":"37753531","fromBranch":"0001","fromAccountNumber":"00012345","toName":"Pessoa Beneficiária Exemplo","toTaxNumber":"00000000002","toBank":"Banco Exemplo","toIspb":"00000000","toBranch":"0456","toAccountNumber":"00098765"}}
+{"id":"fac44926-fdfe-49f3-9e31-85dd6db3c1f4","type":"pix.transfer.status_changed","occurredAt":"2026-12-14T13:22:06Z","data":{"id":"22608af1-c9f4-4bb6-9b3d-32431360281e","status":"COMPLETED","amount":82.4,"currency":"BRL","idempotencyKey":"PEDIDO-EXEMPLO-082","providerTransactionId":"TX-EXEMPLO-PIX-OUT-001","rejectionReason":null,"endToEndId":"E3775353120261214132200000000002","account":{"taxNumber":"00000000000000","ispb":"37753531","accountBranch":"0001","accountNumber":"00012345","accountDigit":"6"},"fromName":"Empresa Recebedora Exemplo","fromTaxNumber":"00000000000000","fromBank":"Instituição Liquidante Exemplo","fromIspb":"37753531","fromBranch":"0001","fromAccountNumber":"00012345","toName":"Pessoa Beneficiária Exemplo","toTaxNumber":"***654321**","toBank":"Banco Exemplo","toIspb":"00000000","toBranch":"0456","toAccountNumber":"00098765"}}
 \`\`\`
 - \`data.id\` é o \`intent_id\` (usado em \`GET /v1/pix/transfers/{intent_id}\`).
 - \`data.idempotencyKey\` vincula ao pedido com \`Idempotency-Key\`; pode faltar em confirmações antigas.
 - \`data.providerTransactionId\` localiza o lançamento no extrato quando já devolvido. No primeiro \`PROCESSING\`, ele e os dados do beneficiário podem ser \`null\`. Finais: \`COMPLETED\` e \`REJECTED\`.
+- Se o end-to-end chegar depois do status final, outro evento pode trazer o mesmo \`data.id\` e status, com novo \`id\` de envelope e \`data.endToEndId\` preenchido.
+
+## Exemplo: estorno de Pix (transaction.status_changed, REFUND, dados fictícios)
+\`\`\`json
+{"id":"1d491937-7f31-3503-9d05-7731f9bcb09d","type":"transaction.status_changed","occurredAt":"2026-12-14T14:25:00Z","data":{"id":"RF-EXEMPLO-PIX-IN-001","direction":"OUT","method":"REFUND","status":"COMPLETED","amount":150.75,"currency":"BRL","rejectionReason":null,"originalTransactionId":"TX-EXEMPLO-PIX-IN-001","originalSettlementId":"E3775353120261214131500000000001","account":{"taxNumber":"00000000000000","ispb":"37753531","accountBranch":"0001","accountNumber":"00012345","accountDigit":"6"},"fromName":"Empresa Recebedora Exemplo","fromTaxNumber":"00000000000000","fromBank":"Instituição Liquidante Exemplo","fromIspb":"37753531","fromBranch":"0001","fromAccountNumber":"00012345","toName":"Pessoa Pagadora Exemplo","toTaxNumber":"***123456**","toBank":"Banco Exemplo","toIspb":"00000000","toBranch":"0123","toAccountNumber":"00045678"}}
+\`\`\`
+- \`data.id\`: lançamento da devolução no extrato. \`data.originalTransactionId\` = \`data.id\` do Pix recebido; \`data.originalSettlementId\` = \`endToEndId\` do Pix original.
+- Os identificadores de origem são opcionais (vêm quando o banco os fornece). Guarde a devolução como lançamento próprio.
+
+## Exemplo: Pix recusado (pix.transfer.status_changed, REJECTED, dados fictícios)
+\`\`\`json
+{"id":"2ef0bf05-7fc6-4517-a9f5-24be92a3c83d","type":"pix.transfer.status_changed","occurredAt":"2026-12-14T14:30:00Z","data":{"id":"117ac6ba-aa6f-4fd0-ac99-8e67707f98e5","status":"REJECTED","amount":75,"currency":"BRL","idempotencyKey":"PEDIDO-EXEMPLO-075","providerTransactionId":"TX-EXEMPLO-PIX-OUT-002","rejectionReason":"Saldo insuficiente.","account":{"taxNumber":"00000000000000","ispb":"37753531","accountBranch":"0001","accountNumber":"00012345","accountDigit":"6"},"fromName":"Empresa Recebedora Exemplo","fromTaxNumber":"00000000000000","fromBank":"Instituição Liquidante Exemplo","fromIspb":"37753531","fromBranch":"0001","fromAccountNumber":"00012345","toName":"Pessoa Beneficiária Exemplo","toTaxNumber":"***654321**","toBank":"Banco Exemplo","toIspb":"00000000","toBranch":"0456","toAccountNumber":"00098765"}}
+\`\`\`
+- \`data.id\` localiza a intenção; \`data.idempotencyKey\`, o pedido original. \`REJECTED\` encerra a operação; \`rejectionReason\` é \`null\` se indisponível.
+- Confira o estado em \`GET /v1/pix/transfers/{intent_id}\` com \`data.id\`; use o \`id\` do envelope para identificar repetições.
 
 ## Exemplo: onboarding (onboarding.status_changed, dados fictícios)
 \`\`\`json
@@ -408,13 +448,17 @@ Use \`data.id\` em \`GET /v1/onboardings/{id}\` para ver o estado atual e os dad
 ## Campos para conciliar
 | Campo | Identifica |
 |---|---|
-| \`id\` no topo | A entrega (= \`X-Webhook-Id\`); deduplicar reentregas |
+| \`id\` no envelope / \`X-Webhook-Id\` | O evento; estável em cada reentrega, serve para deduplicar |
 | \`data.account\` | Conta notificada (ISPB, agência, número, dígito) |
 | \`data.id\` | Transação no liquidante (transaction), intenção Pix (pix.transfer) ou solicitação de abertura (onboarding) |
+| \`data.endToEndId\` | Identificador end-to-end do Pix, quando informado em formato válido |
+| \`data.rejectionReason\` | Motivo da recusa informado pelo banco, ou \`null\` |
+| \`data.qrCodeId\` | QR salvo vinculado ao Pix recebido, quando houver |
+| \`data.originalTransactionId\` / \`data.originalSettlementId\` | No estorno, \`data.id\` e \`endToEndId\` do Pix de origem |
 | \`data.idempotencyKey\` | Pedido do integrador no Pix enviado; pode haver vários eventos de status |
 | \`data.providerTransactionId\` | Transação no liquidante, para conciliar Pix enviado com o extrato |
 
-\`from*\` = pagador, \`to*\` = beneficiário. CPF/CNPJ no formato recebido, sem máscara. Dados indisponíveis = \`null\`. \`occurredAt\` em UTC. \`amount\` na unidade da moeda (\`150.75\` = R$ 150,75).
+\`from*\` = pagador, \`to*\` = beneficiário. Documentos no formato do liquidante, podendo vir mascarados (\`***123456**\`); só o CPF do pagador pode ser completado, se ao menos seis dígitos visíveis conferirem na posição certa com um CPF cadastrado válido. No Pix recebido, a conta pagadora precisa ser identificada sem ambiguidade por ISPB, agência e conta; no Pix enviado, a conta vinculada é usada se os dados bancários forem compatíveis (sem documento do pagador, entra o cadastrado; em divergência, preserva-se o recebido). Dados indisponíveis = \`null\`. \`occurredAt\` em UTC. \`amount\` na unidade da moeda (\`150.75\` = R$ 150,75).
 `,
   },
   {
@@ -428,6 +472,7 @@ Use \`data.id\` em \`GET /v1/onboardings/{id}\` para ver o estado atual e os dad
 |---|---|
 | \`GET /health\` 200 | Gateway ativo; não comprova core nem provedor |
 | \`/oauth/token\` 401 \`invalid_client\` | Conferir credencial e allowlist de IP (IPv4/IPv6) |
+| \`GET /v1/pix/limits\` 503 | Tetos da integração desabilitados |
 | Confirmação 202 \`PROCESSING\` | Não final; acompanhar, não criar outro pagamento |
 | Transferência | \`PROCESSING\` em andamento; \`COMPLETED\`/\`REJECTED\` terminais |
 | \`POST /v1/pix/keys\` 202 \`PROCESSING\` | Chave pendente; consultar a listagem antes de repetir |
@@ -485,15 +530,15 @@ Persistência sugerida por pagamento: referência interna, \`intent_id\`, \`amou
 - Saldo e extrato: schema real, datas de fronteira, possiblyTruncated.
 - Recebimento: criar chave aleatória (201 e 202), excluir chave (204 e 404), QR estático, QR dinâmico, timeout sem repetição às cegas.
 - Preparação: por chave, por copia e cola, revisão de recipient e expiresAt.
-- Confirmação: chave de idempotência estável, PROCESSING, resultado terminal.
-- Webhooks: vetor de teste da assinatura, callback válido, assinatura incorreta, corpo alterado, duplicata, reentrega com novo timestamp, falha temporária de aceitação, Pix recebido.
+- Confirmação: limites consultados antes de confirmar, chave de idempotência estável, PROCESSING, resultado terminal.
+- Webhooks: vetor de teste da assinatura, callback válido, assinatura incorreta, corpo alterado, duplicata, reentrega com novo timestamp, falha temporária de aceitação, Pix recebido com e sem qrCodeId, estorno vinculado ao Pix original, Pix recusado com rejectionReason, PROCESSING depois de estado final.
 `,
   },
   {
     href: "/referencia/",
     slug: "referencia",
     title: "Todas as rotas",
-    summary: "As 14 operações com método, escopo e efeito.",
+    summary: "As 15 operações com método, escopo e efeito.",
     markdown: `# Todas as rotas
 
 | Método | Caminho | Escopo | Efeito |
@@ -507,6 +552,7 @@ Persistência sugerida por pagamento: referência interna, \`intent_id\`, \`amou
 | DELETE | /v1/pix/keys/{key} | pix:write | Exclui chave aleatória |
 | POST | /v1/pix/qr-codes | pix:write | Cria QR |
 | POST | /v1/pix/intents | pix:write | Prepara, sem enviar dinheiro |
+| GET | /v1/pix/limits | pix:read | Leitura |
 | POST | /v1/pix/intents/{intent_id}/confirm | pix:write | Envia dinheiro real |
 | GET | /v1/pix/transfers/{intent_id} | pix:read | Leitura |
 | GET | /v1/webhook | webhooks:manage | Leitura |

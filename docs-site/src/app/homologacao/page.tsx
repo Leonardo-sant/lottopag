@@ -16,10 +16,10 @@ const matrix = [
   { area: "Saldo e extrato", cases: ["Schema real das respostas", "Datas de fronteira", "possiblyTruncated"] },
   { area: "Recebimento Pix", cases: ["Criar chave aleatória (201 e 202)", "Excluir chave (204 e 404)", "QR estático", "QR dinâmico", "Timeout sem repetição às cegas"] },
   { area: "Preparação", cases: ["Por chave Pix", "Por copia e cola", "Revisão de recipient e expiresAt"] },
-  { area: "Confirmação", cases: ["Chave de idempotência estável", "Resposta PROCESSING", "Resultado terminal"] },
+  { area: "Confirmação", cases: ["Limites consultados antes de confirmar", "Chave de idempotência estável", "Resposta PROCESSING", "Resultado terminal"] },
   {
     area: "Webhooks",
-    cases: ["Vetor de teste da assinatura", "Callback válido", "Assinatura incorreta", "Corpo alterado", "Mensagem duplicada", "Reentrega com novo timestamp", "Falha temporária de aceitação", "Pix recebido (transaction.status_changed)"],
+    cases: ["Vetor de teste da assinatura", "Callback válido", "Assinatura incorreta", "Corpo alterado", "Mensagem duplicada", "Reentrega com novo timestamp", "Falha temporária de aceitação", "Pix recebido com e sem qrCodeId", "Estorno vinculado ao Pix original", "Pix recusado com rejectionReason", "PROCESSING depois de estado final"],
   },
 ];
 

@@ -7,7 +7,7 @@ import { DocTable } from "@docs/components/doc-table";
 import { Endpoint } from "@docs/components/endpoint";
 import { RequestExample } from "@docs/components/request-example";
 import { requests } from "@docs/content/requests";
-import { C, Section, Sub } from "@docs/components/section";
+import { C, List, Section, Sub } from "@docs/components/section";
 import type { SeqStep } from "@docs/content/flow";
 
 export const metadata: Metadata = {
@@ -38,7 +38,7 @@ const steps: SeqStep[] = [
   },
   {
     from: "payer", to: "payer", kind: "action", label: "Paga pelo app do banco", anchor: "conciliacao",
-    detail: "O pagador conclui no banco dele. O crédito chega pelo webhook transaction.status_changed e aparece no extrato.",
+    detail: "O pagador conclui no banco dele. O crédito chega pelo webhook transaction.status_changed, com o qrCodeId quando vinculado ao QR, e aparece no extrato.",
   },
 ];
 
@@ -75,10 +75,10 @@ export default function Recebimento() {
         <DocTable
           columns={["Modalidade", "Corpo", "Resultado"]}
           rows={[
-            ["Estático", <><C>{"{}"}</C> (JSON vazio)</>, <><C>type</C> <C>STATIC</C>, sem valor fixo.</>],
+            ["Estático", <><C>{"{}"}</C> (JSON vazio)</>, <><C>type</C> <C>STATIC</C>, sem valor fixo: o valor é informado pelo pagador.</>],
             [
               "Dinâmico",
-              <><C>{"{ \"amount\": 10.0 }"}</C></>,
+              <><C>{"{ \"amount\": 10.00 }"}</C></>,
               <><C>type</C> <C>DYNAMIC</C>, com expiração de 7.200 segundos (2 horas).</>,
             ],
           ]}
@@ -242,7 +242,7 @@ export default function Recebimento() {
           lang="json"
           title="Corpo"
           code={`{
-  "amount": 10.0
+  "amount": 10.00
 }`}
         />
         <DocTable
@@ -261,7 +261,7 @@ export default function Recebimento() {
           code
           rows={[
             ["copyPaste", "Código Pix copia e cola para apresentar ao pagador."],
-            ["qrCodeId", "Identificador do QR criado. Guarde-o para conciliação."],
+            ["qrCodeId", <>Identificador do QR criado. Guarde-o com a referência da cobrança: o webhook de Pix recebido o devolve em <C>data.qrCodeId</C>.</>],
             ["type", <><C>DYNAMIC</C> nesta modalidade.</>],
           ]}
         />
@@ -282,14 +282,24 @@ export default function Recebimento() {
         <p>
           A resposta da criação confirma que o QR existe, <strong className="font-semibold">não que alguém pagou</strong>. A
           entrada do dinheiro é notificada pelo webhook <C>transaction.status_changed</C>, com <C>direction</C>{" "}
-          <C>IN</C>, <C>method</C> <C>PIX</C> e <C>status</C> <C>COMPLETED</C>. Para conciliar, procure o{" "}
-          <C>data.id</C> do evento no <Link href="/conta/#extrato">extrato</Link>. Veja o{" "}
+          <C>IN</C>, <C>method</C> <C>PIX</C> e <C>status</C> <C>COMPLETED</C>. Veja o{" "}
           <Link href="/webhooks/#pix-recebido">exemplo de Pix recebido</Link>.
         </p>
-        <Callout tone="warning" title="O evento não identifica o QR">
+        <List
+          items={[
+            <>
+              Se o crédito estiver vinculado a um QR salvo na conta, <C>data.qrCodeId</C> repete o <C>qrCodeId</C> devolvido
+              na criação. Use-o para encontrar a cobrança.
+            </>,
+            <>
+              Use <C>data.id</C> para localizar o lançamento no <Link href="/conta/#extrato">extrato</Link>.
+            </>,
+          ]}
+        />
+        <Callout tone="warning" title="Quando o qrCodeId não vem">
           <p>
-            O payload atual não indica qual QR foi pago, e a expiração de um QR não gera notificação. Associe o crédito ao
-            recebimento esperado pelo valor e pelos dados do pagador, conforme a sua regra de negócio.
+            Em operações antigas ou sem referência conciliada, <C>data.qrCodeId</C> pode estar ausente. Concilie pelo
+            identificador da transação e pelos dados da movimentação no extrato. A expiração de um QR não gera webhook.
           </p>
         </Callout>
         <Callout title="Recebimento não é pagamento enviado">

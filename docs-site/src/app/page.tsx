@@ -53,6 +53,11 @@ const apiMap: { group: string; href: string; ops: { method: Method; path: string
     ],
   },
   {
+    group: "Limites Pix",
+    href: "/pix/pagamento/",
+    ops: [{ method: "GET", path: "/v1/pix/limits", anchor: "limites" }],
+  },
+  {
     group: "Webhooks",
     href: "/webhooks/",
     ops: [
@@ -152,7 +157,7 @@ export default function Home() {
       </Section>
 
       <Section id="mapa" title="Mapa da API">
-        <p>Catorze operações em cinco grupos. Cada rota leva à sua documentação dentro do fluxo.</p>
+        <p>Quinze operações em seis grupos. Cada rota leva à sua documentação dentro do fluxo.</p>
         <div className="mt-6 max-w-[820px] divide-y divide-rule border-t-2 border-b border-ink border-b-rule">
           {apiMap.map((group) => (
             <div key={group.group} className="grid gap-3 py-4 sm:grid-cols-[220px_minmax(0,1fr)] sm:gap-6">
