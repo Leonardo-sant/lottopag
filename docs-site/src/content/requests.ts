@@ -14,6 +14,7 @@ export const requests = {
     ],
   },
   balance: { method: "GET", path: "/v1/balance", auth: "bearer" },
+  med: { method: "GET", path: "/v1/med", auth: "bearer" },
   statements: { method: "GET", path: "/v1/statements", auth: "bearer" },
   statementsRange: {
     method: "GET",

@@ -202,7 +202,7 @@ export IDEMPOTENCY_KEY='<chave estável deste pagamento>'`}
           code
           rows={[
             ["balance:read", "Consultar o saldo."],
-            ["statements:read", "Consultar o extrato."],
+            ["statements:read", "Consultar o extrato e os registros de MED."],
             ["pix:read", "Listar chaves Pix, consultar limites Pix e consultar o status de transferências."],
             ["pix:write", "Criar e excluir chaves aleatórias, criar QR Codes, preparar e confirmar pagamentos Pix."],
             ["webhooks:manage", "Consultar, configurar, substituir e excluir o webhook."],

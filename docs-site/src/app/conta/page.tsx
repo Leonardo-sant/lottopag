@@ -1,5 +1,7 @@
 import type { Metadata } from "next";
+import Link from "next/link";
 import { Callout } from "@docs/components/callout";
+import { CodeBlock } from "@docs/components/code-block";
 import { DocPage } from "@docs/components/doc-page";
 import { DocTable } from "@docs/components/doc-table";
 import { Endpoint } from "@docs/components/endpoint";
@@ -10,8 +12,8 @@ import { C, List, Section, Sub } from "@docs/components/section";
 import type { SeqStep } from "@docs/content/flow";
 
 export const metadata: Metadata = {
-  title: "Saldo e extrato",
-  description: "Consultar o saldo e o extrato da conta vinculada à credencial na API Lottopag.",
+  title: "Saldo, extrato e MED",
+  description: "Consultar o saldo detalhado, o extrato e os registros de MED da conta vinculada à credencial na API Lottopag.",
 };
 
 const steps: SeqStep[] = [
@@ -24,8 +26,8 @@ const steps: SeqStep[] = [
     detail: "Consulta de saldo, sem parâmetros. Responde sempre pela conta vinculada à credencial.",
   },
   {
-    from: "api", to: "app", kind: "response", label: "amount · currency", anchor: "saldo",
-    detail: "A resposta traz amount e currency (BRL). Confirme em homologação a escala de amount antes de exibir valores.",
+    from: "api", to: "app", kind: "response", label: "availableBalance · blockedBalance · blockedByMed", anchor: "saldo",
+    detail: "A resposta traz amount e currency (BRL), mais o saldo disponível, o bloqueado e o bloqueado por MED quando o liquidante os informa.",
   },
   {
     from: "app", to: "api", kind: "request", method: "GET", label: "/v1/statements", note: "from · to (opcionais)", anchor: "extrato",
@@ -35,43 +37,65 @@ const steps: SeqStep[] = [
     from: "api", to: "app", kind: "response", label: "lançamentos · possiblyTruncated", note: "até 20 itens", anchor: "completude",
     detail: "Cada consulta retorna até 20 itens. possiblyTruncated indica que pode haver mais lançamentos no período.",
   },
+  {
+    from: "app", to: "api", kind: "request", method: "GET", label: "/v1/med", note: "statements:read", anchor: "med",
+    detail: "Lista os registros de MED (Mecanismo Especial de Devolução do Pix) da conta. Somente leitura.",
+  },
 ];
 
 export default function Conta() {
   return (
     <DocPage
       href="/conta/"
-      title="Saldo e extrato"
+      title="Saldo, extrato e MED"
       lead={
         <p>
-          Consulte o saldo e os lançamentos da conta associada à integração. Não há parâmetro de conta: as duas rotas sempre
-          respondem pela conta vinculada à credencial que emitiu o token.
+          Consulte o saldo, os lançamentos e os registros de MED da conta associada à integração. Não há parâmetro de conta:
+          as rotas sempre respondem pela conta vinculada à credencial que emitiu o token.
         </p>
       }
-      flow={{ lanes: ["app", "api"], steps, caption: "Sequência de consulta: token, saldo e extrato." }}
+      flow={{ lanes: ["app", "api"], steps, caption: "Sequência de consulta: token, saldo, extrato e MED." }}
       outline={[
         { anchor: "saldo", label: "Consultar o saldo" },
         { anchor: "extrato", label: "Consultar o extrato" },
         { anchor: "completude", label: "Extrato truncado" },
+        { anchor: "med", label: "Consultar registros de MED" },
         { anchor: "homologar", label: "Valide em homologação" },
       ]}
     >
       <Endpoint id="saldo" method="GET" path="/v1/balance" title="Consultar o saldo" auth="Bearer" scope="balance:read" effect="read">
-        <p>Sem query string e sem corpo. Responde pela conta vinculada à credencial.</p>
+        <p>
+          Sem query string e sem corpo. Não há <C>accountId</C>: a credencial identifica a conta. Exige o escopo{" "}
+          <C>balance:read</C> e um IP autorizado.
+        </p>
         <RequestExample request={requests.balance} />
+        <CodeBlock
+          lang="json"
+          title="Resposta · 200 · valores fictícios"
+          code={`{
+  "amount": 100.00,
+  "currency": "BRL",
+  "availableBalance": 100.00,
+  "blockedBalance": 20.00,
+  "blockedByMed": 5.00
+}`}
+        />
         <Sub>Campos da resposta</Sub>
         <DocTable
           columns={["Campo", "Descrição"]}
           code
           rows={[
-            ["amount", "Valor do saldo."],
-            ["currency", <>Moeda: <C>BRL</C>.</>],
+            ["amount", "Campo de compatibilidade. Representa o saldo disponível quando o liquidante não distingue outro tipo de saldo."],
+            ["currency", <>Moeda do saldo, normalmente <C>BRL</C>.</>],
+            ["availableBalance", <>Saldo disponível informado pelo liquidante. <C>null</C> quando não enviado.</>],
+            ["blockedBalance", "Saldo bloqueado geral informado pelo liquidante. Não inclui automaticamente o MED."],
+            ["blockedByMed", <>Valor bloqueado por <a href="#med">MED</a>, somente quando informado pelo liquidante.</>],
           ]}
         />
-        <Callout title="Interpretação de valores">
+        <Callout title="Campos ausentes ficam null">
           <p>
-            Não presuma que <C>amount</C> está em centavos nem que segue o formato dos valores enviados nas rotas Pix. Fixe
-            a conversão e a exibição a partir da resposta real observada em homologação.
+            A API não calcula saldos que o liquidante não enviou: o campo ausente vem <C>null</C>. O <C>amount</C> continua
+            na resposta para manter a compatibilidade com integrações existentes.
           </p>
         </Callout>
       </Endpoint>
@@ -120,6 +144,54 @@ export default function Conta() {
         </Callout>
       </Section>
 
+      <Endpoint
+        id="med"
+        method="GET"
+        path="/v1/med"
+        title="Consultar registros de MED"
+        auth="Bearer"
+        scope="statements:read"
+        effect="read"
+      >
+        <p>
+          Lista os registros de MED (Mecanismo Especial de Devolução do Pix) gravados para a conta vinculada ao token. É
+          somente leitura: não cria, aprova nem encerra um MED. Exige um IP autorizado.
+        </p>
+        <RequestExample request={requests.med} />
+        <CodeBlock
+          lang="json"
+          title="Resposta · 200 · valores fictícios"
+          code={`[
+  {
+    "id": "TX-MED-001",
+    "status": "COMPLETED",
+    "amount": 250.00,
+    "occurredAt": "2026-12-20T14:30:00",
+    "reason": "Suspeita de fraude",
+    "reference": "PEDIDO-123",
+    "payerTaxNumber": "12345678901",
+    "payerName": "Pagador Exemplo",
+    "receiverTaxNumber": "98765432100",
+    "receiverName": "Recebedor Exemplo"
+  }
+]`}
+        />
+        <Sub>Regras de conciliação</Sub>
+        <DocTable
+          columns={["Campo", "Origem e uso"]}
+          rows={[
+            [<C key="r">reason</C>, <>Motivo enviado pelo liquidante, quando disponível. Sem motivo, o valor é <C>null</C>: a Lottopag não cria um motivo.</>],
+            [<C key="f">reference</C>, <>Referência do liquidante ou do pedido. O <C>id</C> da transação pode servir de alternativa na conciliação.</>],
+            [<><C>payer*</C> / <C>receiver*</C></>, "Dados das partes como recebidos e, quando for seguro, vinculados à conta local. Em conflito, prevalecem os dados do liquidante."],
+            ["Histórico", "São listados os eventos recebidos depois que a gravação de MED foi ativada. Eventos antigos, registrados só em auditoria, não são recriados."],
+          ]}
+        />
+        <p>
+          Os eventos de MED também chegam ao webhook da conta. Veja o{" "}
+          <Link href="/webhooks/#med">exemplo de MED no webhook</Link>.
+        </p>
+      </Endpoint>
+
       <Section id="homologar" title="Valide em homologação">
         <List
           items={[
@@ -127,6 +199,8 @@ export default function Conta() {
             <>Formato dos lançamentos, fuso das datas retornadas e onde vem <C>possiblyTruncated</C>.</>,
             <>Intervalo de exatamente 31 dias, intervalo maior e data final futura.</>,
             <>Como obter todos os movimentos de um dia com mais de 20 lançamentos.</>,
+            <>Saldo com e sem <C>availableBalance</C>, <C>blockedBalance</C> e <C>blockedByMed</C> preenchidos.</>,
+            <>Lista de MED vazia e com registros; conciliação de um MED com o extrato e o webhook.</>,
           ]}
         />
       </Section>

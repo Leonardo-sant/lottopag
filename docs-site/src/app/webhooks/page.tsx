@@ -70,6 +70,7 @@ export default function Webhooks() {
         { anchor: "pix-enviado", label: "Exemplo: Pix enviado" },
         { anchor: "pix-estornado", label: "Exemplo: estorno de Pix" },
         { anchor: "pix-recusado", label: "Exemplo: Pix recusado" },
+        { anchor: "med", label: "Exemplo: MED" },
         { anchor: "onboarding", label: "Exemplo: onboarding" },
         { anchor: "campos", label: "Campos para conciliar" },
       ]}
@@ -96,9 +97,9 @@ export default function Webhooks() {
             [
               <C key="t">transaction.status_changed</C>,
               <>
-                Movimentação identificada na conta, incluindo Pix recebido, estornos e movimentações feitas pelo Internet
-                Banking. Veja os exemplos de <a href="#pix-recebido">Pix recebido</a> e de{" "}
-                <a href="#pix-estornado">estorno</a>.
+                Movimentação identificada na conta, incluindo Pix recebido, estornos, eventos de MED e movimentações feitas
+                pelo Internet Banking. Veja os exemplos de <a href="#pix-recebido">Pix recebido</a>,{" "}
+                <a href="#pix-estornado">estorno</a> e <a href="#med">MED</a>.
               </>,
             ],
             [
@@ -410,7 +411,7 @@ assinatura    = sha256=fe3ac46598027059830ddcbabdad63091aba9c3565f2ada6bf47291fa
             <>Use os campos de <C>data.account</C> para escolher a conta quando ela compartilha a URL com outras integrações.</>,
             <>
               <C>direction</C> pode ser <C>IN</C> ou <C>OUT</C>. O mesmo tipo de evento pode trazer <C>method</C>{" "}
-              <C>PIX</C>, <C>TED</C>, <C>TEF</C>, <C>REFUND</C> ou <C>FEE</C>.
+              <C>PIX</C>, <C>TED</C>, <C>TEF</C>, <C>REFUND</C>, <C>FEE</C> ou <C>MED</C>.
             </>,
             <>
               <C>status</C> pode ser <C>PROCESSING</C>, <C>COMPLETED</C>, <C>REJECTED</C> ou <C>UNKNOWN</C>.
@@ -616,6 +617,58 @@ assinatura    = sha256=fe3ac46598027059830ddcbabdad63091aba9c3565f2ada6bf47291fa
         />
       </Section>
 
+      <Section id="med" title="Exemplo: MED">
+        <p>
+          Eventos de MED (Mecanismo Especial de Devolução do Pix) e de infração do liquidante, com prefixos{" "}
+          <C>MED_</C> ou <C>INFRACTION_</C>, são publicados no webhook da conta como <C>transaction.status_changed</C> com{" "}
+          <C>method</C> <C>MED</C>. Valide a assinatura e a idempotência do envelope e concilie com o extrato.
+        </p>
+        <CodeBlock
+          lang="json"
+          title="transaction.status_changed · MED · dados fictícios"
+          code={`{
+  "id": "evt-med-001",
+  "type": "transaction.status_changed",
+  "occurredAt": "2026-12-20T14:30:00Z",
+  "data": {
+    "id": "TX-MED-001",
+    "direction": "IN",
+    "method": "MED",
+    "status": "COMPLETED",
+    "amount": 250.00,
+    "currency": "BRL",
+    "rejectionReason": "Suspeita de fraude",
+    "endToEndId": "E3775353120261220143000000000001",
+    "account": {
+      "taxNumber": "00000000000000",
+      "ispb": "37753531",
+      "accountBranch": "0001",
+      "accountNumber": "00012345",
+      "accountDigit": "6"
+    },
+    "fromTaxNumber": "12345678901",
+    "toTaxNumber": "98765432100"
+  }
+}`}
+        />
+        <List
+          items={[
+            <>
+              <C>data.id</C> é o mesmo <C>id</C> listado em{" "}
+              <Link href="/conta/#med">GET /v1/med</Link>, que traz o histórico dos registros de MED da conta.
+            </>,
+            <>
+              O motivo vem em <C>data.rejectionReason</C> quando o liquidante o informa. A Lottopag não cria motivos nem
+              identificadores ausentes.
+            </>,
+            <>
+              O valor bloqueado por MED aparece em <C>blockedByMed</C> no <Link href="/conta/#saldo">saldo</Link>, quando
+              informado pelo liquidante.
+            </>,
+          ]}
+        />
+      </Section>
+
       <Section id="onboarding" title="Exemplo: onboarding">
         <p>
           O evento <C>onboarding.status_changed</C> acompanha uma solicitação de abertura de conta feita pela integração de um
@@ -691,7 +744,10 @@ assinatura    = sha256=fe3ac46598027059830ddcbabdad63091aba9c3565f2ada6bf47291fa
               enviado, a conta vinculada é usada quando os dados bancários são compatíveis; se o pagador vier sem documento,
               entra o documento cadastrado. Em caso de divergência, o dado recebido é preservado.
             </>,
-            <>Dados indisponíveis vêm como <C>null</C>.</>,
+            <>
+              Os webhooks trazem <C>endToEndId</C>, a conta vinculada e os dados <C>from*</C>/<C>to*</C> quando disponíveis.
+              Motivos e identificadores não são inventados pela Lottopag: dados indisponíveis vêm como <C>null</C>.
+            </>,
             <>
               <C>occurredAt</C> é o horário de geração do evento, em UTC. <C>amount</C> é um número na unidade da moeda de{" "}
               <C>currency</C>: <C>150.75</C> significa R$ 150,75.

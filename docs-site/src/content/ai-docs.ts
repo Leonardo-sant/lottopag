@@ -17,7 +17,7 @@ export const aiPages: AiPage[] = [
     href: "/",
     slug: "visao-geral",
     title: "Visão geral",
-    summary: "URL base, caminho da integração, mapa das 15 operações e segurança das credenciais.",
+    summary: "URL base, caminho da integração, mapa das 16 operações e segurança das credenciais.",
     markdown: `# API Lottopag: visão geral
 
 API externa da Lottopag para a conta vinculada à credencial: saldo, extrato, chaves Pix, QR Codes, pagamentos Pix em duas etapas e notificações por webhook.
@@ -37,7 +37,7 @@ API externa da Lottopag para a conta vinculada à credencial: saldo, extrato, ch
 | Grupo | Operações |
 |---|---|
 | Conectividade e autenticação | \`GET /health\`, \`POST /oauth/token\` |
-| Conta | \`GET /v1/balance\`, \`GET /v1/statements\` |
+| Conta | \`GET /v1/balance\`, \`GET /v1/statements\`, \`GET /v1/med\` |
 | Pix de recebimento | \`GET /v1/pix/keys\`, \`POST /v1/pix/keys\`, \`DELETE /v1/pix/keys/{key}\`, \`POST /v1/pix/qr-codes\` |
 | Pix de pagamento | \`POST /v1/pix/intents\`, \`POST /v1/pix/intents/{intent_id}/confirm\`, \`GET /v1/pix/transfers/{intent_id}\` |
 | Limites Pix | \`GET /v1/pix/limits\` |
@@ -101,7 +101,7 @@ Credencial incorreta ou IP fora dos cadastrados: \`401\` com erro \`invalid_clie
 | Escopo | Autoriza |
 |---|---|
 | \`balance:read\` | Consultar o saldo |
-| \`statements:read\` | Consultar o extrato |
+| \`statements:read\` | Consultar o extrato e os registros de MED |
 | \`pix:read\` | Listar chaves Pix, consultar limites Pix e consultar status de transferências |
 | \`pix:write\` | Criar e excluir chaves aleatórias, criar QR Codes, preparar e confirmar pagamentos Pix |
 | \`webhooks:manage\` | Consultar, configurar, substituir e excluir o webhook |
@@ -122,11 +122,11 @@ curl --request GET "${B}/v1/balance" \\
   {
     href: "/conta/",
     slug: "conta",
-    title: "Saldo e extrato",
-    summary: "GET /v1/balance e GET /v1/statements: período, limite de 31 dias e até 20 itens por consulta.",
-    markdown: `# Saldo e extrato
+    title: "Saldo, extrato e MED",
+    summary: "GET /v1/balance (saldo detalhado), GET /v1/statements (31 dias, até 20 itens) e GET /v1/med (registros de MED).",
+    markdown: `# Saldo, extrato e MED
 
-As duas rotas respondem pela conta vinculada à credencial. Não há parâmetro de conta.
+As rotas respondem pela conta vinculada à credencial. Não há parâmetro de conta (\`accountId\`).
 
 ## GET /v1/balance
 Escopo \`balance:read\`. Sem query nem corpo.
@@ -136,7 +136,17 @@ curl --request GET "${B}/v1/balance" \\
   --header "Authorization: Bearer $ACCESS_TOKEN"
 \`\`\`
 
-Campos: \`amount\` (valor do saldo) e \`currency\` (\`BRL\`). Não presuma que \`amount\` está em centavos; confirme a escala em homologação.
+HTTP 200 (fictício): \`{"amount": 100.00, "currency": "BRL", "availableBalance": 100.00, "blockedBalance": 20.00, "blockedByMed": 5.00}\`
+
+| Campo | Descrição |
+|---|---|
+| \`amount\` | Compatibilidade: saldo disponível quando o liquidante não distingue outro tipo |
+| \`currency\` | Moeda, normalmente \`BRL\` |
+| \`availableBalance\` | Saldo disponível informado pelo liquidante; \`null\` se não enviado |
+| \`blockedBalance\` | Saldo bloqueado geral; não inclui automaticamente o MED |
+| \`blockedByMed\` | Valor bloqueado por MED, só quando informado |
+
+A API não calcula saldos ausentes: campo não enviado = \`null\`. \`amount\` continua por compatibilidade.
 
 ## GET /v1/statements
 Escopo \`statements:read\`.
@@ -160,6 +170,23 @@ Cada consulta retorna até 20 itens. \`possiblyTruncated\` indica que o período
 - Formato dos lançamentos, fuso das datas e onde vem \`possiblyTruncated\`.
 - Intervalo de exatamente 31 dias, intervalo maior e data final futura.
 - Como obter todos os movimentos de um dia com mais de 20 lançamentos.
+- Saldo com e sem \`availableBalance\`, \`blockedBalance\` e \`blockedByMed\`.
+- Lista de MED vazia e com registros.
+
+## GET /v1/med
+Escopo \`statements:read\`, de IP autorizado. Lista os registros de MED (Mecanismo Especial de Devolução do Pix) da conta. Somente leitura: não cria, aprova nem encerra MED.
+
+\`\`\`bash
+curl --request GET "${B}/v1/med" \\
+  --header "Authorization: Bearer $ACCESS_TOKEN"
+\`\`\`
+
+HTTP 200 (fictício): \`[{"id":"TX-MED-001","status":"COMPLETED","amount":250.00,"occurredAt":"2026-12-20T14:30:00","reason":"Suspeita de fraude","reference":"PEDIDO-123","payerTaxNumber":"12345678901","payerName":"Pagador Exemplo","receiverTaxNumber":"98765432100","receiverName":"Recebedor Exemplo"}]\`
+
+- \`reason\`: motivo do liquidante, quando disponível; senão \`null\` (a Lottopag não cria motivo).
+- \`reference\`: referência do liquidante ou do pedido; o \`id\` da transação serve de alternativa na conciliação.
+- \`payer*\` / \`receiver*\`: dados das partes como recebidos e, quando seguro, vinculados à conta local; em conflito, prevalece o liquidante.
+- Histórico: só eventos recebidos depois que a gravação de MED foi ativada; eventos antigos não são recriados.
 `,
   },
   {
@@ -412,7 +439,7 @@ Exclui a configuração ativa e encerra entregas pendentes. Sucesso: HTTP \`204\
 {"id":"581c5040-450a-38dc-9d1c-01f29af79571","type":"transaction.status_changed","occurredAt":"2026-12-14T13:15:00Z","data":{"id":"TX-EXEMPLO-PIX-IN-001","direction":"IN","method":"PIX","status":"COMPLETED","amount":150.75,"currency":"BRL","rejectionReason":null,"endToEndId":"E3775353120261214131500000000001","qrCodeId":"qr_demo_dynamic_001","account":{"taxNumber":"00000000000000","ispb":"37753531","accountBranch":"0001","accountNumber":"00012345","accountDigit":"6"},"fromName":"Pessoa Pagadora Exemplo","fromTaxNumber":"***123456**","fromBank":"Banco Exemplo","fromIspb":"00000000","fromBranch":"0123","fromAccountNumber":"00045678","toName":"Empresa Recebedora Exemplo","toTaxNumber":"00000000000000","toBank":"Instituição Liquidante Exemplo","toIspb":"37753531","toBranch":"0001","toAccountNumber":"00012345"}}
 \`\`\`
 - Concilie procurando \`data.id\` (transação no liquidante) em \`GET /v1/statements\`.
-- \`direction\`: \`IN\` ou \`OUT\`. \`method\`: \`PIX\`, \`TED\`, \`TEF\`, \`REFUND\` ou \`FEE\`. \`status\`: \`PROCESSING\`, \`COMPLETED\`, \`REJECTED\` ou \`UNKNOWN\`.
+- \`direction\`: \`IN\` ou \`OUT\`. \`method\`: \`PIX\`, \`TED\`, \`TEF\`, \`REFUND\`, \`FEE\` ou \`MED\`. \`status\`: \`PROCESSING\`, \`COMPLETED\`, \`REJECTED\` ou \`UNKNOWN\`.
 - \`data.endToEndId\`: identificador end-to-end, quando informado pelo liquidante.
 - \`data.qrCodeId\`: igual ao \`qrCodeId\` de \`POST /v1/pix/qr-codes\` quando o crédito está vinculado a um QR salvo; pode faltar em operações antigas ou sem referência conciliada. Expiração de QR não notifica.
 
@@ -438,6 +465,14 @@ Exclui a configuração ativa e encerra entregas pendentes. Sucesso: HTTP \`204\
 \`\`\`
 - \`data.id\` localiza a intenção; \`data.idempotencyKey\`, o pedido original. \`REJECTED\` encerra a operação; \`rejectionReason\` é \`null\` se indisponível.
 - Confira o estado em \`GET /v1/pix/transfers/{intent_id}\` com \`data.id\`; use o \`id\` do envelope para identificar repetições.
+
+## Exemplo: MED (transaction.status_changed, method MED, dados fictícios)
+Eventos do liquidante com prefixo \`MED_\` ou \`INFRACTION_\` chegam ao webhook da conta como \`transaction.status_changed\` com \`method\` \`MED\`. Valide assinatura e idempotência do envelope e concilie com o extrato.
+\`\`\`json
+{"id":"evt-med-001","type":"transaction.status_changed","occurredAt":"2026-12-20T14:30:00Z","data":{"id":"TX-MED-001","direction":"IN","method":"MED","status":"COMPLETED","amount":250.00,"currency":"BRL","rejectionReason":"Suspeita de fraude","endToEndId":"E3775353120261220143000000000001","account":{"taxNumber":"00000000000000","ispb":"37753531","accountBranch":"0001","accountNumber":"00012345","accountDigit":"6"},"fromTaxNumber":"12345678901","toTaxNumber":"98765432100"}}
+\`\`\`
+- \`data.id\` é o mesmo \`id\` de \`GET /v1/med\`. Motivo em \`data.rejectionReason\` quando informado; a Lottopag não cria motivos nem identificadores.
+- O valor bloqueado por MED aparece em \`blockedByMed\` no saldo, quando informado.
 
 ## Exemplo: onboarding (onboarding.status_changed, dados fictícios)
 \`\`\`json
@@ -482,7 +517,20 @@ Use \`data.id\` em \`GET /v1/onboardings/{id}\` para ver o estado atual e os dad
 | Seu receptor 2xx | Evento aceito; deduplicar por \`X-Webhook-Id\` |
 | Seu receptor 408, 429 ou 5xx | Nova tentativa, até oito no total, mesmo \`X-Webhook-Id\` e corpo |
 
-Não assuma 403 para falta de escopo, 422 para parâmetro inválido, 404 para transferência ausente nem corpo \`{"detail": ...}\`. Confirme status e corpo reais em homologação.
+## Códigos HTTP
+| HTTP | Quando ocorre |
+|---|---|
+| 200 | Requisição concluída |
+| 400 | Payload, query string ou parâmetro inválido |
+| 401 | Token, credencial ou IP não autorizado (não é usado para erros de chave Pix) |
+| 403 | Escopo insuficiente, conta desabilitada ou operação não permitida |
+| 404 | Recurso ou transação não encontrado |
+| 409 | Conflito de idempotência ou operação já processada |
+| 422 | Recusa de negócio: chave Pix, QR, valor ou destinatário inválido |
+| 502 | Falha de comunicação com o liquidante ou recusa HTTP dele |
+| 503 | Indisponibilidade temporária do serviço ou do liquidante |
+
+Recusa de negócio usa 422, não 401. Em Pix recusado depois de confirmado, leia também \`data.rejectionReason\` no webhook (pode ser \`null\`). Não dependa de um formato único de corpo de erro; confirme os corpos reais em homologação.
 
 Para suporte, registre: horário com fuso, método e caminho, status HTTP, \`intent_id\` e \`Idempotency-Key\`, \`providerTransactionId\`. Nunca envie segredos, o header \`Authorization\` ou dados bancários e pessoais em tickets.
 `,
@@ -527,7 +575,7 @@ Persistência sugerida por pagamento: referência interna, \`intent_id\`, \`amou
 
 ## Matriz mínima
 - Autenticação: token válido, credencial inválida, IP fora dos cadastrados, IPv4 vs IPv6.
-- Saldo e extrato: schema real, datas de fronteira, possiblyTruncated.
+- Saldo e extrato: schema real, saldo com campos null, datas de fronteira, possiblyTruncated, lista de MED.
 - Recebimento: criar chave aleatória (201 e 202), excluir chave (204 e 404), QR estático, QR dinâmico, timeout sem repetição às cegas.
 - Preparação: por chave, por copia e cola, revisão de recipient e expiresAt.
 - Confirmação: limites consultados antes de confirmar, chave de idempotência estável, PROCESSING, resultado terminal.
@@ -538,7 +586,7 @@ Persistência sugerida por pagamento: referência interna, \`intent_id\`, \`amou
     href: "/referencia/",
     slug: "referencia",
     title: "Todas as rotas",
-    summary: "As 15 operações com método, escopo e efeito.",
+    summary: "As 16 operações com método, escopo e efeito.",
     markdown: `# Todas as rotas
 
 | Método | Caminho | Escopo | Efeito |
@@ -547,6 +595,7 @@ Persistência sugerida por pagamento: referência interna, \`intent_id\`, \`amou
 | POST | /oauth/token | HTTP Basic | Emite token |
 | GET | /v1/balance | balance:read | Leitura |
 | GET | /v1/statements | statements:read | Leitura |
+| GET | /v1/med | statements:read | Leitura |
 | GET | /v1/pix/keys | pix:read | Leitura |
 | POST | /v1/pix/keys | pix:write | Cria chave aleatória |
 | DELETE | /v1/pix/keys/{key} | pix:write | Exclui chave aleatória |

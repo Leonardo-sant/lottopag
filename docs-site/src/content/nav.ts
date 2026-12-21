@@ -1,12 +1,12 @@
 /**
  * Navegação, índice de busca e dados globais da documentação.
- * Fonte do conteúdo: guia "LPAG External Banking API", edição de 16/12/2026.
+ * Fonte do conteúdo: guia "LPAG External Banking API", edição de 16/12/2026 e atualização de 20/12/2026.
  */
 
 export const docsMeta = {
   product: "API Lottopag",
   version: "1.0",
-  updated: "16 de dezembro de 2026",
+  updated: "20 de dezembro de 2026",
   baseUrl: "https://lpag-external-api.bskpay.com.br",
   siteUrl: "https://lottopag.com",
 } as const;
@@ -73,11 +73,12 @@ export const navGroups: NavGroup[] = [
     pages: [
       {
         href: "/conta/",
-        title: "Saldo e extrato",
-        description: "Consultar o saldo e os lançamentos da conta vinculada à credencial.",
+        title: "Saldo, extrato e MED",
+        description: "Consultar o saldo detalhado, os lançamentos e os registros de MED da conta vinculada à credencial.",
         endpoints: [
           { method: "GET", path: "/v1/balance", anchor: "saldo", label: "Consultar o saldo" },
           { method: "GET", path: "/v1/statements", anchor: "extrato", label: "Consultar o extrato" },
+          { method: "GET", path: "/v1/med", anchor: "med", label: "Consultar registros de MED" },
         ],
         topics: [{ anchor: "completude", label: "Extrato truncado (possiblyTruncated)" }],
       },
@@ -136,6 +137,7 @@ export const navGroups: NavGroup[] = [
           { anchor: "pix-enviado", label: "Exemplo: Pix enviado (pix.transfer.status_changed)" },
           { anchor: "pix-estornado", label: "Exemplo: estorno de Pix (REFUND)" },
           { anchor: "pix-recusado", label: "Exemplo: Pix recusado (REJECTED, rejectionReason)" },
+          { anchor: "med", label: "Exemplo: MED no webhook (method MED)" },
           { anchor: "onboarding", label: "Exemplo: onboarding.status_changed" },
           { anchor: "campos", label: "Campos para conciliar eventos" },
         ],
@@ -148,8 +150,9 @@ export const navGroups: NavGroup[] = [
       {
         href: "/erros/",
         title: "Respostas e erros",
-        description: "Sinais de resposta conhecidos e como diagnosticar falhas.",
+        description: "Catálogo de códigos HTTP, sinais de resposta e como diagnosticar falhas.",
         topics: [
+          { anchor: "codigos", label: "Códigos HTTP (400, 401, 403, 404, 409, 422, 502, 503)" },
           { anchor: "sinais", label: "Sinais de resposta" },
           { anchor: "suporte", label: "O que registrar para suporte" },
         ],
@@ -204,7 +207,7 @@ export const navGroups: NavGroup[] = [
       {
         href: "/referencia/",
         title: "Todas as rotas",
-        description: "As 15 operações da API com método, escopo e link para o fluxo.",
+        description: "As 16 operações da API com método, escopo e link para o fluxo.",
       },
     ],
   },

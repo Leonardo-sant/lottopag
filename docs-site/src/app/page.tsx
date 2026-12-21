@@ -31,6 +31,7 @@ const apiMap: { group: string; href: string; ops: { method: Method; path: string
     ops: [
       { method: "GET", path: "/v1/balance", anchor: "saldo" },
       { method: "GET", path: "/v1/statements", anchor: "extrato" },
+      { method: "GET", path: "/v1/med", anchor: "med" },
     ],
   },
   {
@@ -157,7 +158,7 @@ export default function Home() {
       </Section>
 
       <Section id="mapa" title="Mapa da API">
-        <p>Quinze operações em seis grupos. Cada rota leva à sua documentação dentro do fluxo.</p>
+        <p>Dezesseis operações em seis grupos. Cada rota leva à sua documentação dentro do fluxo.</p>
         <div className="mt-6 max-w-[820px] divide-y divide-rule border-t-2 border-b border-ink border-b-rule">
           {apiMap.map((group) => (
             <div key={group.group} className="grid gap-3 py-4 sm:grid-cols-[220px_minmax(0,1fr)] sm:gap-6">

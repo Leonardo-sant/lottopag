@@ -7,7 +7,7 @@ import type { Method } from "@docs/content/nav";
 
 export const metadata: Metadata = {
   title: "Todas as rotas",
-  description: "Referência das 15 operações da API Lottopag com método, escopo e efeito.",
+  description: "Referência das 16 operações da API Lottopag com método, escopo e efeito.",
 };
 
 const ops: { method: Method; path: string; title: string; scope: string; effect: string; href: string }[] = [
@@ -15,6 +15,7 @@ const ops: { method: Method; path: string; title: string; scope: string; effect:
   { method: "POST", path: "/oauth/token", title: "Emitir token de acesso", scope: "HTTP Basic", effect: "Leitura", href: "/autenticacao/#token" },
   { method: "GET", path: "/v1/balance", title: "Consultar o saldo", scope: "balance:read", effect: "Leitura", href: "/conta/#saldo" },
   { method: "GET", path: "/v1/statements", title: "Consultar o extrato", scope: "statements:read", effect: "Leitura", href: "/conta/#extrato" },
+  { method: "GET", path: "/v1/med", title: "Consultar registros de MED", scope: "statements:read", effect: "Leitura", href: "/conta/#med" },
   { method: "GET", path: "/v1/pix/keys", title: "Listar chaves Pix", scope: "pix:read", effect: "Leitura", href: "/pix/recebimento/#chaves" },
   { method: "POST", path: "/v1/pix/keys", title: "Criar chave aleatória", scope: "pix:write", effect: "Cria chave", href: "/pix/recebimento/#criar-chave" },
   { method: "DELETE", path: "/v1/pix/keys/{key}", title: "Excluir chave aleatória", scope: "pix:write", effect: "Exclui chave", href: "/pix/recebimento/#excluir-chave" },
@@ -35,7 +36,7 @@ export default function Referencia() {
       title="Todas as rotas"
       lead={
         <p>
-          As quinze operações da API em uma lista, na ordem do ciclo de integração. Cada linha leva à documentação completa
+          As dezesseis operações da API em uma lista, na ordem do ciclo de integração. Cada linha leva à documentação completa
           dentro do fluxo.
         </p>
       }

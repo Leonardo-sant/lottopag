@@ -12,14 +12,14 @@ export const metadata: Metadata = {
 const arrow = <span className="text-ink-muted"> → </span>;
 
 const matrix = [
-  { area: "Autenticação", cases: ["Token válido", "Credencial inválida", "IP fora dos cadastrados", "Diferença entre IPv4 e IPv6"] },
-  { area: "Saldo e extrato", cases: ["Schema real das respostas", "Datas de fronteira", "possiblyTruncated"] },
+  { area: "Autenticação", cases: ["Token válido", "Credencial inválida", "IP fora dos cadastrados", "Diferença entre IPv4 e IPv6", "Chave Pix inválida retorna 422, não 401"] },
+  { area: "Saldo e extrato", cases: ["Schema real das respostas", "Saldo com campos null", "Datas de fronteira", "possiblyTruncated", "Lista de MED"] },
   { area: "Recebimento Pix", cases: ["Criar chave aleatória (201 e 202)", "Excluir chave (204 e 404)", "QR estático", "QR dinâmico", "Timeout sem repetição às cegas"] },
   { area: "Preparação", cases: ["Por chave Pix", "Por copia e cola", "Revisão de recipient e expiresAt"] },
   { area: "Confirmação", cases: ["Limites consultados antes de confirmar", "Chave de idempotência estável", "Resposta PROCESSING", "Resultado terminal"] },
   {
     area: "Webhooks",
-    cases: ["Vetor de teste da assinatura", "Callback válido", "Assinatura incorreta", "Corpo alterado", "Mensagem duplicada", "Reentrega com novo timestamp", "Falha temporária de aceitação", "Pix recebido com e sem qrCodeId", "Estorno vinculado ao Pix original", "Pix recusado com rejectionReason", "PROCESSING depois de estado final"],
+    cases: ["Vetor de teste da assinatura", "Callback válido", "Assinatura incorreta", "Corpo alterado", "Mensagem duplicada", "Reentrega com novo timestamp", "Falha temporária de aceitação", "Pix recebido com e sem qrCodeId", "Estorno vinculado ao Pix original", "Pix recusado com rejectionReason", "PROCESSING depois de estado final", "Evento de MED (method MED)"],
   },
 ];
 

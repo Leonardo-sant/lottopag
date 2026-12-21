@@ -7,7 +7,7 @@ import { C, List, Section } from "@docs/components/section";
 
 export const metadata: Metadata = {
   title: "Respostas e erros",
-  description: "Sinais de resposta da API Lottopag e como diagnosticar falhas de integração.",
+  description: "Catálogo de códigos HTTP, sinais de resposta da API Lottopag e como diagnosticar falhas de integração.",
 };
 
 export default function Erros() {
@@ -17,16 +17,42 @@ export default function Erros() {
       title="Respostas e erros"
       lead={
         <p>
-          Os sinais abaixo são os que a integração precisa reconhecer em cada fluxo. Para os demais casos, trate o status
-          HTTP e o corpo reais de cada resposta e registre o suficiente para diagnosticar sem expor segredos.
+          O catálogo abaixo diz o que cada código HTTP significa na API. Em seguida, os sinais que a integração precisa
+          reconhecer em cada fluxo. Registre o suficiente para diagnosticar sem expor segredos.
         </p>
       }
       outline={[
+        { anchor: "codigos", label: "Códigos HTTP" },
         { anchor: "sinais", label: "Sinais de resposta" },
-        { anchor: "nao-presumir", label: "O que não presumir" },
+        { anchor: "nao-presumir", label: "Ler o corpo da resposta" },
         { anchor: "suporte", label: "O que registrar para suporte" },
       ]}
     >
+      <Section id="codigos" title="Códigos HTTP">
+        <DocTable
+          columns={["HTTP", "Quando ocorre"]}
+          rows={[
+            [<C key="200">200</C>, "Requisição concluída."],
+            [<C key="400">400</C>, "Payload, query string ou parâmetro inválido."],
+            [<C key="401">401</C>, "Token, credencial ou IP não autorizado. Não é usado para erros de chave Pix."],
+            [<C key="403">403</C>, "Escopo insuficiente, conta desabilitada ou operação não permitida."],
+            [<C key="404">404</C>, "Recurso ou transação não encontrado."],
+            [<C key="409">409</C>, "Conflito de idempotência ou operação já processada."],
+            [<C key="422">422</C>, "Recusa de negócio: chave Pix, QR Code, valor ou destinatário inválido."],
+            [<C key="502">502</C>, "Falha de comunicação com o liquidante, ou recusa HTTP do liquidante."],
+            [<C key="503">503</C>, "Indisponibilidade temporária do serviço ou do liquidante."],
+          ]}
+        />
+        <Callout title="Recusa de negócio não é falha de autenticação">
+          <p>
+            Uma chave Pix, um QR Code, um valor ou um destinatário inválido retorna <C>422</C>, não <C>401</C>. Reserve o
+            tratamento de <C>401</C> para credencial, token e IP. Para um Pix recusado depois de confirmado, leia também{" "}
+            <C>data.rejectionReason</C> no <Link href="/webhooks/#pix-recusado">webhook</Link>: é o motivo devolvido pelo
+            liquidante e pode vir <C>null</C>.
+          </p>
+        </Callout>
+      </Section>
+
       <Section id="sinais" title="Sinais de resposta">
         <DocTable
           columns={["Sinal", "Significado e ação"]}
@@ -55,11 +81,11 @@ export default function Erros() {
         />
       </Section>
 
-      <Section id="nao-presumir" title="O que não presumir">
+      <Section id="nao-presumir" title="Ler o corpo da resposta">
         <p>
-          Não assuma que toda falta de escopo retorna <C>403</C>, que todo parâmetro inválido retorna <C>422</C>, que uma
-          transferência ausente retorna <C>404</C> ou que toda falha vem como <C>{`{"detail": ...}`}</C>. Confirme o status e
-          o corpo reais de cada caso em homologação e trate qualquer resposta inesperada como incerta.
+          Use o código HTTP para decidir o tratamento e leia o corpo para o detalhe, como o <C>code</C> e a{" "}
+          <C>message</C> das rotas de chaves Pix. Não dependa de um formato único de corpo de erro. Confirme em homologação
+          o corpo real de cada caso que a sua integração trata e considere incerta qualquer resposta inesperada.
         </p>
       </Section>
 
