@@ -1,12 +1,15 @@
 /**
  * Navegação, índice de busca e dados globais da documentação.
  * Fonte do conteúdo: guia "LPAG External Banking API", edição de 16/12/2026 e atualização de 20/12/2026.
+ * Versão e data vêm do histórico de versões (versions.ts).
  */
+
+import { currentVersion } from "./versions";
 
 export const docsMeta = {
   product: "API Lottopag",
-  version: "1.0",
-  updated: "20 de dezembro de 2026",
+  version: currentVersion.version,
+  updated: currentVersion.date,
   baseUrl: "https://lpag-external-api.bskpay.com.br",
   siteUrl: "https://lottopag.com",
 } as const;
@@ -208,6 +211,17 @@ export const navGroups: NavGroup[] = [
         href: "/referencia/",
         title: "Todas as rotas",
         description: "As 16 operações da API com método, escopo e link para o fluxo.",
+      },
+      {
+        href: "/versoes/",
+        title: "Histórico de versões",
+        description: "O que mudou em cada versão da documentação e da API.",
+        topics: [
+          { anchor: "como-funciona", label: "Como funciona o versionamento" },
+          { anchor: "v1-2", label: "Versão 1.2" },
+          { anchor: "v1-1", label: "Versão 1.1" },
+          { anchor: "v1-0", label: "Versão 1.0" },
+        ],
       },
     ],
   },

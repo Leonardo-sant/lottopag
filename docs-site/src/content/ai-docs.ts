@@ -5,6 +5,7 @@
  */
 
 import { docsMeta } from "./nav";
+import { currentVersion, versions } from "./versions";
 
 export const docsUrl = "https://docs.lottopag.com";
 
@@ -611,6 +612,25 @@ Persistência sugerida por pagamento: referência interna, \`intent_id\`, \`amou
 Eventos (enviados ao endpoint configurado, assinados com HMAC-SHA256): \`transaction.status_changed\` (movimentação na conta, inclui Pix recebido), \`pix.transfer.status_changed\` (Pix enviado pela API), \`onboarding.status_changed\` (cadastro acompanhado por parceiro).
 `,
   },
+  {
+    href: "/versoes/",
+    slug: "versoes",
+    title: "Histórico de versões",
+    summary: `Versão atual ${currentVersion.version} (${currentVersion.date}) e o que mudou em cada versão.`,
+    markdown: `# Histórico de versões
+
+Versão atual: ${currentVersion.version}, de ${currentVersion.date}. As rotas continuam em \`/v1\`: a versão da documentação não muda a URL base nem os caminhos. Itens marcados com **Atenção** podem exigir ajuste em integrações existentes.
+
+${versions
+  .map(
+    (entry) =>
+      `## Versão ${entry.version} (${entry.isoDate}): ${entry.title}\n${entry.changes
+        .map((change) => `- ${change.attention ? "**Atenção:** " : ""}${change.text}`)
+        .join("\n")}`,
+  )
+  .join("\n\n")}
+`,
+  },
 ];
 
 export function aiPageFor(href: string) {
@@ -644,7 +664,7 @@ ${aiPages.map((page) => page.markdown.trim()).join("\n\n---\n\n")}
 
 export const agentRules = `# API Lottopag
 
-Documentação: ${docsUrl}/llms-full.txt (leia antes de escrever código desta integração).
+Documentação: ${docsUrl}/llms-full.txt (leia antes de escrever código desta integração). Versão ${docsMeta.version}, de ${docsMeta.updated}; mudanças em ${docsUrl}/versoes/.
 
 ## Contexto
 - URL base: ${B}

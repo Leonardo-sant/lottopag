@@ -60,6 +60,14 @@ export function DocsHeader() {
           <span aria-hidden className="h-5 w-px bg-white/20" />
           <span className="text-[0.9375rem] font-medium text-white">Docs</span>
         </Link>
+        <Link
+          href="/versoes/"
+          data-plain
+          className="tabular -ml-1 hidden shrink-0 rounded-full px-2 py-0.5 text-[0.75rem] font-semibold text-coal-950 bg-brand hover:bg-brand-soft sm:inline-flex"
+          aria-label={`Versão ${docsMeta.version} da documentação — ver histórico de versões`}
+        >
+          v{docsMeta.version}
+        </Link>
 
         <button
           type="button"

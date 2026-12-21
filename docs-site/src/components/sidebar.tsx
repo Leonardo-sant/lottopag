@@ -59,7 +59,10 @@ export function Sidebar({ onNavigate }: { onNavigate?: () => void }) {
 
       <div className="border-t border-rule px-2 pt-5 text-[0.8125rem] leading-relaxed text-ink-muted">
         <p>
-          Versão <span className="tabular font-medium text-ink">{docsMeta.version}</span>
+          <Link href="/versoes/" className="hover:text-ink">
+            Versão <span className="tabular font-medium text-ink">{docsMeta.version}</span>
+            <span className="ml-1.5 underline decoration-brand decoration-2 underline-offset-4">ver mudanças</span>
+          </Link>
         </p>
         <p className="tabular">Atualizada em {docsMeta.updated}</p>
       </div>
