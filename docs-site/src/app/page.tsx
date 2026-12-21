@@ -12,7 +12,7 @@ import { docsMeta, type Method } from "@docs/content/nav";
 const route = [
   { stage: "Configurar", detail: "Credenciais e IP autorizado", href: "/autenticacao/#obter-credenciais" },
   { stage: "Autenticar", detail: "OAuth client_credentials", href: "/autenticacao/#token" },
-  { stage: "Operar", detail: "Consultas e Pix", href: "/conta/" },
+  { stage: "Operar", detail: "Pix e consultas", href: "/pix/recebimento/" },
   { stage: "Acompanhar", detail: "Status e webhooks", href: "/webhooks/" },
 ];
 
@@ -23,15 +23,6 @@ const apiMap: { group: string; href: string; ops: { method: Method; path: string
     ops: [
       { method: "GET", path: "/health", anchor: "health" },
       { method: "POST", path: "/oauth/token", anchor: "token" },
-    ],
-  },
-  {
-    group: "Conta",
-    href: "/conta/",
-    ops: [
-      { method: "GET", path: "/v1/balance", anchor: "saldo" },
-      { method: "GET", path: "/v1/statements", anchor: "extrato" },
-      { method: "GET", path: "/v1/med", anchor: "med" },
     ],
   },
   {
@@ -57,6 +48,15 @@ const apiMap: { group: string; href: string; ops: { method: Method; path: string
     group: "Limites Pix",
     href: "/pix/pagamento/",
     ops: [{ method: "GET", path: "/v1/pix/limits", anchor: "limites" }],
+  },
+  {
+    group: "Saldo, extrato e MED",
+    href: "/conta/",
+    ops: [
+      { method: "GET", path: "/v1/balance", anchor: "saldo" },
+      { method: "GET", path: "/v1/statements", anchor: "extrato" },
+      { method: "GET", path: "/v1/med", anchor: "med" },
+    ],
   },
   {
     group: "Webhooks",

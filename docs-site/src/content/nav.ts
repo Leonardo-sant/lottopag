@@ -75,17 +75,6 @@ export const navGroups: NavGroup[] = [
     label: "Fluxos",
     pages: [
       {
-        href: "/conta/",
-        title: "Saldo, extrato e MED",
-        description: "Consultar o saldo detalhado, os lançamentos e os registros de MED da conta vinculada à credencial.",
-        endpoints: [
-          { method: "GET", path: "/v1/balance", anchor: "saldo", label: "Consultar o saldo" },
-          { method: "GET", path: "/v1/statements", anchor: "extrato", label: "Consultar o extrato" },
-          { method: "GET", path: "/v1/med", anchor: "med", label: "Consultar registros de MED" },
-        ],
-        topics: [{ anchor: "completude", label: "Extrato truncado (possiblyTruncated)" }],
-      },
-      {
         href: "/pix/recebimento/",
         title: "Recebimento Pix",
         description: "Listar, criar e excluir chaves aleatórias e criar QR Codes estáticos e dinâmicos.",
@@ -120,6 +109,17 @@ export const navGroups: NavGroup[] = [
           { anchor: "idempotencia", label: "Idempotency-Key" },
           { anchor: "conciliacao", label: "Conciliação do pagamento" },
         ],
+      },
+      {
+        href: "/conta/",
+        title: "Saldo, extrato e MED",
+        description: "Consultar o saldo detalhado, os lançamentos e os registros de MED da conta vinculada à credencial.",
+        endpoints: [
+          { method: "GET", path: "/v1/balance", anchor: "saldo", label: "Consultar o saldo" },
+          { method: "GET", path: "/v1/statements", anchor: "extrato", label: "Consultar o extrato" },
+          { method: "GET", path: "/v1/med", anchor: "med", label: "Consultar registros de MED" },
+        ],
+        topics: [{ anchor: "completude", label: "Extrato truncado (possiblyTruncated)" }],
       },
       {
         href: "/webhooks/",

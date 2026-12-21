@@ -38,10 +38,10 @@ API externa da Lottopag para a conta vinculada à credencial: saldo, extrato, ch
 | Grupo | Operações |
 |---|---|
 | Conectividade e autenticação | \`GET /health\`, \`POST /oauth/token\` |
-| Conta | \`GET /v1/balance\`, \`GET /v1/statements\`, \`GET /v1/med\` |
 | Pix de recebimento | \`GET /v1/pix/keys\`, \`POST /v1/pix/keys\`, \`DELETE /v1/pix/keys/{key}\`, \`POST /v1/pix/qr-codes\` |
 | Pix de pagamento | \`POST /v1/pix/intents\`, \`POST /v1/pix/intents/{intent_id}/confirm\`, \`GET /v1/pix/transfers/{intent_id}\` |
 | Limites Pix | \`GET /v1/pix/limits\` |
+| Saldo, extrato e MED | \`GET /v1/balance\`, \`GET /v1/statements\`, \`GET /v1/med\` |
 | Webhooks | \`GET\`, \`PUT\` e \`DELETE /v1/webhook\` |
 
 ## Segurança
@@ -118,76 +118,6 @@ Vale para a emissão de token e para as chamadas autenticadas. \`401 invalid_cli
 curl --request GET "${B}/v1/balance" \\
   --header "Authorization: Bearer $ACCESS_TOKEN"
 \`\`\`
-`,
-  },
-  {
-    href: "/conta/",
-    slug: "conta",
-    title: "Saldo, extrato e MED",
-    summary: "GET /v1/balance (saldo detalhado), GET /v1/statements (31 dias, até 20 itens) e GET /v1/med (registros de MED).",
-    markdown: `# Saldo, extrato e MED
-
-As rotas respondem pela conta vinculada à credencial. Não há parâmetro de conta (\`accountId\`).
-
-## GET /v1/balance
-Escopo \`balance:read\`. Sem query nem corpo.
-
-\`\`\`bash
-curl --request GET "${B}/v1/balance" \\
-  --header "Authorization: Bearer $ACCESS_TOKEN"
-\`\`\`
-
-HTTP 200 (fictício): \`{"amount": 100.00, "currency": "BRL", "availableBalance": 100.00, "blockedBalance": 20.00, "blockedByMed": 5.00}\`
-
-| Campo | Descrição |
-|---|---|
-| \`amount\` | Compatibilidade: saldo disponível quando o liquidante não distingue outro tipo |
-| \`currency\` | Moeda, normalmente \`BRL\` |
-| \`availableBalance\` | Saldo disponível informado pelo liquidante; \`null\` se não enviado |
-| \`blockedBalance\` | Saldo bloqueado geral; não inclui automaticamente o MED |
-| \`blockedByMed\` | Valor bloqueado por MED, só quando informado |
-
-A API não calcula saldos ausentes: campo não enviado = \`null\`. \`amount\` continua por compatibilidade.
-
-## GET /v1/statements
-Escopo \`statements:read\`.
-- \`from\` (opcional): data inicial \`YYYY-MM-DD\`.
-- \`to\` (opcional): data final \`YYYY-MM-DD\`; não pode ser futura.
-- Intervalo máximo de 31 dias.
-- Sem datas: últimos 30 dias até hoje, fuso \`America/Sao_Paulo\`.
-
-\`\`\`bash
-curl --get "${B}/v1/statements" \\
-  --header "Authorization: Bearer $ACCESS_TOKEN" \\
-  --data-urlencode 'from=2026-11-01' \\
-  --data-urlencode 'to=2026-11-30'
-\`\`\`
-
-## Extrato truncado
-Cada consulta retorna até 20 itens. \`possiblyTruncated\` indica que o período pode ter mais lançamentos. Não há paginação, cursor nem \`limit\`: não envie \`page\` ou \`cursor\`. Dividir o período em janelas menores ajuda, mas não garante completude se uma janela passar de 20 itens.
-
-## Valide em homologação
-- Consulta sem datas, só com \`from\` e só com \`to\`.
-- Formato dos lançamentos, fuso das datas e onde vem \`possiblyTruncated\`.
-- Intervalo de exatamente 31 dias, intervalo maior e data final futura.
-- Como obter todos os movimentos de um dia com mais de 20 lançamentos.
-- Saldo com e sem \`availableBalance\`, \`blockedBalance\` e \`blockedByMed\`.
-- Lista de MED vazia e com registros.
-
-## GET /v1/med
-Escopo \`statements:read\`, de IP autorizado. Lista os registros de MED (Mecanismo Especial de Devolução do Pix) da conta. Somente leitura: não cria, aprova nem encerra MED.
-
-\`\`\`bash
-curl --request GET "${B}/v1/med" \\
-  --header "Authorization: Bearer $ACCESS_TOKEN"
-\`\`\`
-
-HTTP 200 (fictício): \`[{"id":"TX-MED-001","status":"COMPLETED","amount":250.00,"occurredAt":"2026-12-20T14:30:00","reason":"Suspeita de fraude","reference":"PEDIDO-123","payerTaxNumber":"12345678901","payerName":"Pagador Exemplo","receiverTaxNumber":"98765432100","receiverName":"Recebedor Exemplo"}]\`
-
-- \`reason\`: motivo do liquidante, quando disponível; senão \`null\` (a Lottopag não cria motivo).
-- \`reference\`: referência do liquidante ou do pedido; o \`id\` da transação serve de alternativa na conciliação.
-- \`payer*\` / \`receiver*\`: dados das partes como recebidos e, quando seguro, vinculados à conta local; em conflito, prevalece o liquidante.
-- Histórico: só eventos recebidos depois que a gravação de MED foi ativada; eventos antigos não são recriados.
 `,
   },
   {
@@ -353,6 +283,76 @@ Escopo \`pix:read\`. Para intenções já confirmadas. Campos: \`id\`, \`amount\
 - \`PROCESSING\` depois de \`COMPLETED\`/\`REJECTED\`: preserve o estado final. Um evento posterior com o mesmo \`data.id\` e status pode só completar o \`endToEndId\`.
 - Em \`REJECTED\`, o motivo vem em \`data.rejectionReason\` do webhook (\`null\` se indisponível).
 - Não converta tempo decorrido em \`REJECTED\`.
+`,
+  },
+  {
+    href: "/conta/",
+    slug: "conta",
+    title: "Saldo, extrato e MED",
+    summary: "GET /v1/balance (saldo detalhado), GET /v1/statements (31 dias, até 20 itens) e GET /v1/med (registros de MED).",
+    markdown: `# Saldo, extrato e MED
+
+As rotas respondem pela conta vinculada à credencial. Não há parâmetro de conta (\`accountId\`).
+
+## GET /v1/balance
+Escopo \`balance:read\`. Sem query nem corpo.
+
+\`\`\`bash
+curl --request GET "${B}/v1/balance" \\
+  --header "Authorization: Bearer $ACCESS_TOKEN"
+\`\`\`
+
+HTTP 200 (fictício): \`{"amount": 100.00, "currency": "BRL", "availableBalance": 100.00, "blockedBalance": 20.00, "blockedByMed": 5.00}\`
+
+| Campo | Descrição |
+|---|---|
+| \`amount\` | Compatibilidade: saldo disponível quando o liquidante não distingue outro tipo |
+| \`currency\` | Moeda, normalmente \`BRL\` |
+| \`availableBalance\` | Saldo disponível informado pelo liquidante; \`null\` se não enviado |
+| \`blockedBalance\` | Saldo bloqueado geral; não inclui automaticamente o MED |
+| \`blockedByMed\` | Valor bloqueado por MED, só quando informado |
+
+A API não calcula saldos ausentes: campo não enviado = \`null\`. \`amount\` continua por compatibilidade.
+
+## GET /v1/statements
+Escopo \`statements:read\`.
+- \`from\` (opcional): data inicial \`YYYY-MM-DD\`.
+- \`to\` (opcional): data final \`YYYY-MM-DD\`; não pode ser futura.
+- Intervalo máximo de 31 dias.
+- Sem datas: últimos 30 dias até hoje, fuso \`America/Sao_Paulo\`.
+
+\`\`\`bash
+curl --get "${B}/v1/statements" \\
+  --header "Authorization: Bearer $ACCESS_TOKEN" \\
+  --data-urlencode 'from=2026-11-01' \\
+  --data-urlencode 'to=2026-11-30'
+\`\`\`
+
+## Extrato truncado
+Cada consulta retorna até 20 itens. \`possiblyTruncated\` indica que o período pode ter mais lançamentos. Não há paginação, cursor nem \`limit\`: não envie \`page\` ou \`cursor\`. Dividir o período em janelas menores ajuda, mas não garante completude se uma janela passar de 20 itens.
+
+## Valide em homologação
+- Consulta sem datas, só com \`from\` e só com \`to\`.
+- Formato dos lançamentos, fuso das datas e onde vem \`possiblyTruncated\`.
+- Intervalo de exatamente 31 dias, intervalo maior e data final futura.
+- Como obter todos os movimentos de um dia com mais de 20 lançamentos.
+- Saldo com e sem \`availableBalance\`, \`blockedBalance\` e \`blockedByMed\`.
+- Lista de MED vazia e com registros.
+
+## GET /v1/med
+Escopo \`statements:read\`, de IP autorizado. Lista os registros de MED (Mecanismo Especial de Devolução do Pix) da conta. Somente leitura: não cria, aprova nem encerra MED.
+
+\`\`\`bash
+curl --request GET "${B}/v1/med" \\
+  --header "Authorization: Bearer $ACCESS_TOKEN"
+\`\`\`
+
+HTTP 200 (fictício): \`[{"id":"TX-MED-001","status":"COMPLETED","amount":250.00,"occurredAt":"2026-12-20T14:30:00","reason":"Suspeita de fraude","reference":"PEDIDO-123","payerTaxNumber":"12345678901","payerName":"Pagador Exemplo","receiverTaxNumber":"98765432100","receiverName":"Recebedor Exemplo"}]\`
+
+- \`reason\`: motivo do liquidante, quando disponível; senão \`null\` (a Lottopag não cria motivo).
+- \`reference\`: referência do liquidante ou do pedido; o \`id\` da transação serve de alternativa na conciliação.
+- \`payer*\` / \`receiver*\`: dados das partes como recebidos e, quando seguro, vinculados à conta local; em conflito, prevalece o liquidante.
+- Histórico: só eventos recebidos depois que a gravação de MED foi ativada; eventos antigos não são recriados.
 `,
   },
   {

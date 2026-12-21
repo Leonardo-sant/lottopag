@@ -13,10 +13,10 @@ const arrow = <span className="text-ink-muted"> → </span>;
 
 const matrix = [
   { area: "Autenticação", cases: ["Token válido", "Credencial inválida", "IP fora dos cadastrados", "Diferença entre IPv4 e IPv6", "Chave Pix inválida retorna 422, não 401"] },
-  { area: "Saldo e extrato", cases: ["Schema real das respostas", "Saldo com campos null", "Datas de fronteira", "possiblyTruncated", "Lista de MED"] },
   { area: "Recebimento Pix", cases: ["Criar chave aleatória (201 e 202)", "Excluir chave (204 e 404)", "QR estático", "QR dinâmico", "Timeout sem repetição às cegas"] },
   { area: "Preparação", cases: ["Por chave Pix", "Por copia e cola", "Revisão de recipient e expiresAt"] },
   { area: "Confirmação", cases: ["Limites consultados antes de confirmar", "Chave de idempotência estável", "Resposta PROCESSING", "Resultado terminal"] },
+  { area: "Saldo, extrato e MED", cases: ["Schema real das respostas", "Saldo com campos null", "Datas de fronteira", "possiblyTruncated", "Lista de MED"] },
   {
     area: "Webhooks",
     cases: ["Vetor de teste da assinatura", "Callback válido", "Assinatura incorreta", "Corpo alterado", "Mensagem duplicada", "Reentrega com novo timestamp", "Falha temporária de aceitação", "Pix recebido com e sem qrCodeId", "Estorno vinculado ao Pix original", "Pix recusado com rejectionReason", "PROCESSING depois de estado final", "Evento de MED (method MED)"],
@@ -45,11 +45,6 @@ export default function Homologacao() {
           columns={["Objetivo", "Sequência", "Concluído quando"]}
           rows={[
             [
-              <Link key="c" href="/conta/">Consulta financeira</Link>,
-              <span key="s" className="font-mono text-[0.8125rem]">/health{arrow}/oauth/token{arrow}/v1/balance{arrow}/v1/statements</span>,
-              "Token válido, respostas interpretadas e truncamento considerado.",
-            ],
-            [
               <Link key="r" href="/pix/recebimento/">Preparar recebimento</Link>,
               <span key="s" className="font-mono text-[0.8125rem]">/oauth/token{arrow}/v1/pix/keys{arrow}/v1/pix/qr-codes</span>,
               "QR criado e apresentado; crédito confirmado pelo webhook transaction.status_changed e localizado no extrato.",
@@ -65,6 +60,11 @@ export default function Homologacao() {
               <Link key="cc" href="/pix/pagamento/#preparar-copia-e-cola">Pagamento por copia e cola</Link>,
               <>Mesmo fluxo, com <C>copyPaste</C> na preparação.</>,
               "A revisão considera os dados resolvidos a partir do código.",
+            ],
+            [
+              <Link key="c" href="/conta/">Consulta financeira</Link>,
+              <span key="s" className="font-mono text-[0.8125rem]">/health{arrow}/oauth/token{arrow}/v1/balance{arrow}/v1/statements</span>,
+              "Token válido, respostas interpretadas e truncamento considerado.",
             ],
             [
               <Link key="w" href="/webhooks/">Receber notificações</Link>,
