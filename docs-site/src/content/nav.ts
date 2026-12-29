@@ -4,6 +4,7 @@
  * Versão e data vêm do histórico de versões (versions.ts).
  */
 
+import { faqGroups } from "./faq";
 import { currentVersion } from "./versions";
 
 export const docsMeta = {
@@ -176,6 +177,15 @@ export const navGroups: NavGroup[] = [
         topics: [
           { anchor: "roteiros", label: "Roteiros de integração" },
           { anchor: "matriz", label: "Matriz mínima de homologação" },
+        ],
+      },
+      {
+        href: "/faq/",
+        title: "FAQ: MED e operação Pix",
+        description: "Prazos e valores do MED, chaves Pix inválidas, bloqueios temporários e boas práticas.",
+        topics: [
+          { anchor: "resumo", label: "Resumo operacional: prazos do MED" },
+          ...faqGroups.flatMap((group) => group.questions.map((item) => ({ anchor: item.id, label: item.question }))),
         ],
       },
     ],

@@ -75,6 +75,7 @@ npm run docs:build      # gera docs-site/out/
 | `/pix/pagamento` | Intenção, limites Pix, confirmação (dinheiro real) e status |
 | `/webhooks` | Eventos, configuração, assinatura HMAC (com vetor de teste), reentregas e exemplos de payload |
 | `/erros`, `/retries`, `/homologacao`, `/referencia` | Operação e referência |
+| `/faq` | FAQ de MED e operação Pix (textos em `docs-site/src/content/faq.ts`) |
 | `/versoes` | Histórico de versões (atual: 1.3) |
 | `/ferramentas` | Assinatura HMAC, Idempotency-Key e período do extrato (no navegador) |
 | `/ia` | llms.txt, Markdown por página e regras para agentes de código |

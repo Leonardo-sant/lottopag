@@ -4,6 +4,7 @@
  * Mantenha em sincronia com as páginas: só fatos que a documentação afirma.
  */
 
+import { faqGroups, faqNote, faqSummary, type FaqTable } from "./faq";
 import { docsMeta } from "./nav";
 import { currentVersion, versions } from "./versions";
 
@@ -12,6 +13,28 @@ export const docsUrl = "https://docs.lottopag.com";
 export type AiPage = { href: string; slug: string; title: string; summary: string; markdown: string };
 
 const B = docsMeta.baseUrl;
+
+const mdTable = (table: FaqTable) =>
+  [table.columns, table.columns.map(() => "---"), ...table.rows].map((row) => `| ${row.join(" | ")} |`).join("\n");
+
+const faqMarkdown = faqGroups
+  .map((group) =>
+    [
+      `## ${group.title}`,
+      ...group.questions.map((item) =>
+        [
+          `### ${item.question}`,
+          ...item.answer,
+          item.items?.map((text) => `- ${text}`).join("\n"),
+          item.table && mdTable(item.table),
+          item.after,
+        ]
+          .filter(Boolean)
+          .join("\n\n"),
+      ),
+    ].join("\n\n"),
+  )
+  .join("\n\n");
 
 export const aiPages: AiPage[] = [
   {
@@ -219,7 +242,7 @@ Escopo \`pix:write\`. Cria a intenção; não envia dinheiro.
 { "amount": 2.0, "key": "<chave Pix verificada>", "keyType": "EMAIL" }
 \`\`\`
 
-\`keyType\` é opcional. Resposta: \`id\`, \`amount\`, \`currency\`, \`expiresAt\`, \`status\` = \`READY\`, \`recipient\`.
+\`keyType\` é opcional, mas evita ambiguidade entre CPF e telefone. Resposta: \`id\`, \`amount\`, \`currency\`, \`expiresAt\`, \`status\` = \`READY\`, \`recipient\`.
 
 ## POST /v1/pix/intents (por copia e cola)
 \`\`\`json
@@ -547,6 +570,7 @@ Para suporte, registre: horário com fuso, método e caminho, status HTTP, \`int
 |---|---|
 | GET falha por rede | Repetir com backoff e limite |
 | Emissão de token falha | Verificar credencial, IP de saída e relógio |
+| Chave Pix inválida | Não repetir automaticamente; corrigir os dados antes de nova requisição |
 | Criação de QR dá timeout | Não repetir às cegas (não idempotente); conciliar com a Lottopag |
 | Preparação de intenção dá timeout | Não tem idempotência garantida e não envia dinheiro |
 | Confirmação dá timeout | Consultar a transferência; se repetir, mesmo \`intent_id\` e \`Idempotency-Key\` |
@@ -581,6 +605,21 @@ Persistência sugerida por pagamento: referência interna, \`intent_id\`, \`amou
 - Preparação: por chave, por copia e cola, revisão de recipient e expiresAt.
 - Confirmação: limites consultados antes de confirmar, chave de idempotência estável, PROCESSING, resultado terminal.
 - Webhooks: vetor de teste da assinatura, callback válido, assinatura incorreta, corpo alterado, duplicata, reentrega com novo timestamp, falha temporária de aceitação, Pix recebido com e sem qrCodeId, estorno vinculado ao Pix original, Pix recusado com rejectionReason, PROCESSING depois de estado final.
+`,
+  },
+  {
+    href: "/faq/",
+    slug: "faq",
+    title: "FAQ: MED e operação Pix",
+    summary: "Prazos e valores do MED, chaves Pix inválidas, bloqueios temporários e boas práticas.",
+    markdown: `# FAQ: MED e operação Pix
+
+## Resumo operacional
+${mdTable(faqSummary)}
+
+${faqNote}
+
+${faqMarkdown}
 `,
   },
   {

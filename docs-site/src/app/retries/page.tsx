@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import Link from "next/link";
 import { Callout } from "@docs/components/callout";
 import { DocPage } from "@docs/components/doc-page";
 import { DocTable } from "@docs/components/doc-table";
@@ -32,6 +33,10 @@ export default function Retries() {
           rows={[
             ["Consulta GET falha por rede", "Repita de forma controlada, com backoff e limite de tentativas."],
             ["Emissão de token falha", "Verifique credencial, IP de saída e relógio. Nunca registre o segredo para diagnosticar."],
+            [
+              "Chave Pix inválida",
+              <>Não repita automaticamente. Corrija os dados antes de uma nova requisição. Veja o <Link href="/faq/#erro-chave-invalida">FAQ</Link>.</>,
+            ],
             ["Criação de QR dá timeout", "Não repita às cegas: a criação não é idempotente. Concilie com a Lottopag."],
             ["Preparação de intenção dá timeout", "A preparação não tem idempotência garantida e não envia dinheiro: ela não confirma o pagamento."],
             [

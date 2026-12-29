@@ -118,7 +118,7 @@ export default function Pagamento() {
           rows={[
             ["amount", "Valor do pagamento, como número JSON."],
             ["key", "Chave Pix de destino. O valor do exemplo é um marcador, não um destinatário de teste."],
-            ["keyType", <>Opcional. Tipo da chave, por exemplo <C>EMAIL</C>.</>],
+            ["keyType", <>Opcional. Tipo da chave, por exemplo <C>EMAIL</C>. Informar o tipo evita ambiguidade entre CPF e telefone. Veja os <Link href="/faq/#tipos-de-chave">formatos de chave</Link>.</>],
           ]}
         />
         <RequestExample title="Requisição" request={requests.intentKey} />

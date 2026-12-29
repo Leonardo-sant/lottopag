@@ -72,7 +72,7 @@ export function DocsHeader() {
         <button
           type="button"
           onClick={() => setSearchOpen(true)}
-          className="ml-auto flex h-9 items-center gap-2.5 rounded-lg bg-white/[0.07] px-3 text-[0.875rem] text-mist ring-1 ring-inset ring-white/12 transition-colors hover:bg-white/[0.11] hover:text-white md:ml-8 md:w-[300px]"
+          className="ml-auto flex h-9 items-center gap-2.5 whitespace-nowrap rounded-lg bg-white/[0.07] px-3 text-[0.875rem] text-mist ring-1 ring-inset ring-white/12 transition-colors hover:bg-white/[0.11] hover:text-white md:ml-2 md:w-[260px] lg:ml-8 lg:w-[300px]"
         >
           <Search aria-hidden className="size-4" strokeWidth={2} />
           <span className="max-md:sr-only">Buscar na documentação</span>
@@ -82,7 +82,7 @@ export function DocsHeader() {
         <button
           type="button"
           onClick={() => setValuesOpen(true)}
-          className="inline-flex h-9 items-center gap-2 rounded-lg px-2.5 text-[0.875rem] text-mist ring-1 ring-inset ring-white/12 transition-colors hover:bg-white/[0.07] hover:text-white md:ml-auto"
+          className="inline-flex h-9 shrink-0 items-center gap-2 whitespace-nowrap rounded-lg px-2.5 text-[0.875rem] text-mist ring-1 ring-inset ring-white/12 transition-colors hover:bg-white/[0.07] hover:text-white md:ml-auto"
         >
           <SlidersHorizontal aria-hidden className="size-4" strokeWidth={2} />
           <span className="max-md:sr-only">Seus valores</span>
@@ -95,7 +95,7 @@ export function DocsHeader() {
 
         <a
           href={docsMeta.siteUrl}
-          className="hidden items-center gap-1 text-[0.875rem] text-mist transition-colors hover:text-white md:inline-flex"
+          className="hidden items-center gap-1 text-[0.875rem] text-mist transition-colors hover:text-white lg:inline-flex"
         >
           lottopag.com
           <ArrowUpRight aria-hidden className="size-3.5" strokeWidth={2} />

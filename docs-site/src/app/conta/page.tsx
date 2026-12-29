@@ -188,7 +188,8 @@ export default function Conta() {
         />
         <p>
           Os eventos de MED também chegam ao webhook da conta. Veja o{" "}
-          <Link href="/webhooks/#med">exemplo de MED no webhook</Link>.
+          <Link href="/webhooks/#med">exemplo de MED no webhook</Link>. Prazos, valores e regras do MED estão no{" "}
+          <Link href="/faq/#med">FAQ</Link>.
         </p>
       </Endpoint>
 

@@ -29,12 +29,16 @@ export const versions: VersionEntry[] = [
     version: "1.3",
     date: "28 de dezembro de 2026",
     isoDate: "2026-12-28",
-    title: "Nova URL base da API",
+    title: "Nova URL base da API e FAQ de MED e Pix",
     changes: [
       {
         text: "A URL base da API passa a ser https://lpag-external-api.lottopag.com. Atualize o endereço na configuração da sua integração. Os caminhos das rotas não mudaram.",
         href: "/#base-url",
         attention: true,
+      },
+      {
+        text: "Nova página de perguntas frequentes: prazos e valores do MED, chaves Pix inválidas, bloqueios temporários e boas práticas.",
+        href: "/faq/",
       },
       { text: "Saldo, extrato e MED passa a vir depois das páginas de Pix no menu.", href: "/conta/" },
     ],
