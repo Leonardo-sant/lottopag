@@ -619,7 +619,7 @@ Eventos (enviados ao endpoint configurado, assinados com HMAC-SHA256): \`transac
     summary: `Versão atual ${currentVersion.version} (${currentVersion.date}) e o que mudou em cada versão.`,
     markdown: `# Histórico de versões
 
-Versão atual: ${currentVersion.version}, de ${currentVersion.date}. As rotas continuam em \`/v1\`: a versão da documentação não muda a URL base nem os caminhos. Itens marcados com **Atenção** podem exigir ajuste em integrações existentes.
+Versão atual: ${currentVersion.version}, de ${currentVersion.date}. As rotas continuam em \`/v1\`: o número da versão da documentação não faz parte do caminho da API. Itens marcados com **Atenção** podem exigir ajuste em integrações existentes.
 
 ${versions
   .map(

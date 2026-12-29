@@ -75,7 +75,7 @@ npm run docs:build      # gera docs-site/out/
 | `/pix/pagamento` | Intenção, limites Pix, confirmação (dinheiro real) e status |
 | `/webhooks` | Eventos, configuração, assinatura HMAC (com vetor de teste), reentregas e exemplos de payload |
 | `/erros`, `/retries`, `/homologacao`, `/referencia` | Operação e referência |
-| `/versoes` | Histórico de versões (atual: 1.2) |
+| `/versoes` | Histórico de versões (atual: 1.3) |
 | `/ferramentas` | Assinatura HMAC, Idempotency-Key e período do extrato (no navegador) |
 | `/ia` | llms.txt, Markdown por página e regras para agentes de código |
 | `/llms.txt`, `/llms-full.txt`, `/md/*.md` | Documentação em Markdown para assistentes de IA |
@@ -97,7 +97,7 @@ Textos e rotas: páginas em `docs-site/src/app/**`, navegação e busca em `docs
 requisições de exemplo em `docs-site/src/content/requests.ts`. A versão para IA fica em
 `docs-site/src/content/ai-docs.ts`: ao mudar uma página, atualize o Markdown correspondente.
 
-**Versionamento** (versão atual: 1.2). A cada atualização do guia, acrescente uma entrada no topo de
+**Versionamento** (versão atual: 1.3). A cada atualização do guia, acrescente uma entrada no topo de
 `docs-site/src/content/versions.ts` com número, data e mudanças (marque com `attention: true` o que pode exigir
 ajuste em integrações existentes). O selo `vX.Y` do topo, o rodapé, o menu lateral, a página
 `/versoes` e o `llms.txt` leem dessa lista.

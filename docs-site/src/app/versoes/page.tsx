@@ -35,7 +35,7 @@ export default function Versoes() {
               Cada atualização da documentação ganha um número de versão, mostrado no topo do site e no menu lateral.
             </>,
             <>
-              As rotas continuam em <C>/v1</C>: a versão da documentação não muda a URL base nem os caminhos da API.
+              As rotas continuam em <C>/v1</C>: o número da versão da documentação não faz parte do caminho da API.
             </>,
             <>
               Mudanças marcadas com <span className="font-semibold text-ink">Atenção</span> podem exigir ajuste em

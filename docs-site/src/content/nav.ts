@@ -10,7 +10,7 @@ export const docsMeta = {
   product: "API Lottopag",
   version: currentVersion.version,
   updated: currentVersion.date,
-  baseUrl: "https://lpag-external-api.bskpay.com.br",
+  baseUrl: "https://lpag-external-api.lottopag.com",
   siteUrl: "https://lottopag.com",
 } as const;
 
@@ -218,6 +218,7 @@ export const navGroups: NavGroup[] = [
         description: "O que mudou em cada versão da documentação e da API.",
         topics: [
           { anchor: "como-funciona", label: "Como funciona o versionamento" },
+          { anchor: "v1-3", label: "Versão 1.3" },
           { anchor: "v1-2", label: "Versão 1.2" },
           { anchor: "v1-1", label: "Versão 1.1" },
           { anchor: "v1-0", label: "Versão 1.0" },
